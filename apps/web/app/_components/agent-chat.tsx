@@ -195,6 +195,15 @@ export function AgentChat({
     onActiveSessionChange?.(activeSessionId !== undefined || hasConversationContent);
   }, [activeSessionId, hasConversationContent, onActiveSessionChange]);
 
+  const wasBusyRef = useRef(false);
+  useEffect(() => {
+    const prevBusy = wasBusyRef.current;
+    wasBusyRef.current = isBusy;
+    if (prevBusy && !isBusy && desktopReady && now.kind !== "waiting-on-interaction") {
+      void fetch("/api/desktop/release", { method: "POST" }).catch(() => undefined);
+    }
+  }, [desktopReady, isBusy, now.kind]);
+
   const requestCancellation = () => {
     setCancellationError(undefined);
     void agent.cancel().catch((error: unknown) => {

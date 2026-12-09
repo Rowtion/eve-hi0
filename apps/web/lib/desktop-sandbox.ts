@@ -152,6 +152,24 @@ export async function syncDesktopLocale(
   }
 }
 
+/**
+ * Promptly settle external MCP `AGENT_CONTROL` back to unlocked idle once an eve turn
+ * completes, so the Hi0 desktop crossfades back and auto-opens Quick Look immediately
+ * instead of waiting for the 15s Hub idle timer. Never affects `AWAITING_HUMAN` or locks.
+ */
+export async function releaseDesktopIdle(desktopUrl: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${desktopUrl.replace(/\/+$/, "")}/api/control/idle`, {
+      method: "POST",
+      cache: "no-store",
+      signal: AbortSignal.timeout(3_500),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function inspectDesktop(
   cookiePayload: DesktopTokenPayload | null,
 ): Promise<DesktopHealthSnapshot> {
