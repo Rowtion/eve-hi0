@@ -130,6 +130,28 @@ async function bindEveAgentToDesktop(desktopUrl: string): Promise<void> {
   }
 }
 
+/**
+ * Sync the user's chosen UI language (`en` | `zh-Hans`) to the live Hi0 desktop Hub
+ * so the embedded Space Console boots and renders in the matching locale.
+ */
+export async function syncDesktopLocale(
+  desktopUrl: string,
+  language: "en" | "zh-Hans",
+): Promise<boolean> {
+  try {
+    const res = await fetch(`${desktopUrl.replace(/\/+$/, "")}/api/system/preferences`, {
+      method: "PUT",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ language }),
+      signal: AbortSignal.timeout(3_500),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function inspectDesktop(
   cookiePayload: DesktopTokenPayload | null,
 ): Promise<DesktopHealthSnapshot> {
@@ -198,6 +220,7 @@ export async function startDesktopSandbox(options: {
   requestOrigin: string | null;
   existingDesktop: DesktopTokenPayload | null;
   forceRestart?: boolean;
+  language?: "en" | "zh-Hans";
 }): Promise<{
   snapshot: DesktopHealthSnapshot;
   cookiePayload: Omit<DesktopTokenPayload, "iat">;
@@ -211,6 +234,9 @@ export async function startDesktopSandbox(options: {
       );
     }
     await bindEveAgentToDesktop(externalHubUrl);
+    if (options.language) {
+      await syncDesktopLocale(externalHubUrl, options.language);
+    }
     const cookiePayload: Omit<DesktopTokenPayload, "iat"> = {
       sandboxName: "external-hi0",
       desktopUrl: externalHubUrl,
@@ -235,6 +261,9 @@ export async function startDesktopSandbox(options: {
   if (options.existingDesktop && !options.forceRestart) {
     const live = await inspectDesktop(options.existingDesktop);
     if (live.status === "ready") {
+      if (options.language) {
+        await syncDesktopLocale(options.existingDesktop.desktopUrl, options.language);
+      }
       return {
         snapshot: live,
         cookiePayload: {
@@ -320,6 +349,9 @@ export async function startDesktopSandbox(options: {
   }
 
   await bindEveAgentToDesktop(desktopUrl);
+  if (options.language) {
+    await syncDesktopLocale(desktopUrl, options.language);
+  }
 
   const expiresAt = sandbox.expiresAt?.getTime() ?? Date.now() + timeout;
   const memoryMb = health.vm.resources?.memoryTotalMb ?? sandbox.memory ?? vcpus * 2048;

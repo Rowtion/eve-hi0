@@ -20,9 +20,15 @@ export async function POST(request: Request) {
   }
 
   let forceRestart = false;
+  let language: "en" | "zh-Hans" | undefined;
   try {
-    const body = (await request.json()) as { forceRestart?: unknown };
+    const body = (await request.json()) as { forceRestart?: unknown; locale?: unknown };
     forceRestart = body?.forceRestart === true;
+    if (body?.locale === "zh" || body?.locale === "zh-Hans") {
+      language = "zh-Hans";
+    } else if (body?.locale === "en") {
+      language = "en";
+    }
   } catch {
     // Empty body is valid.
   }
@@ -35,6 +41,7 @@ export async function POST(request: Request) {
       requestOrigin,
       existingDesktop,
       forceRestart,
+      language,
     });
     const response = NextResponse.json({ ok: true, desktop: snapshot });
     setDesktopCookie(response, createDesktopCookieValue(cookiePayload));

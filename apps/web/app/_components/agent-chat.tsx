@@ -41,56 +41,12 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
+import { type Messages, type StarterTaskCopy, useI18n } from "@/lib/i18n";
 import { AVAILABLE_MODELS, DEFAULT_MODEL_ID, resolveModelOption } from "@/lib/models";
 import { AgentMessage } from "./agent-message";
 import { EveMark } from "./brand-marks";
 
-interface StarterTask {
-  readonly id: string;
-  readonly label: string;
-  readonly prompt: string;
-  readonly icon: "code" | "globe" | "draw" | "gimp" | "office";
-}
-
-const STARTER_TASKS: readonly StarterTask[] = [
-  {
-    id: "vscode-chrome",
-    label: "VS Code + Chrome",
-    icon: "code",
-    prompt:
-      "Open VS Code and Chrome as two windows, build a clean lightweight page in /workspace/input/hi0-demo-app, and preview it live in Chrome.",
-  },
-  {
-    id: "hn-github",
-    label: "HN & GitHub Trending",
-    icon: "globe",
-    prompt:
-      "Browse Hacker News and GitHub Trending in Chrome, pick today's most interesting highlights, and turn them into a clean briefing page.",
-  },
-  {
-    id: "co-draw",
-    label: "Co-draw with eve",
-    icon: "draw",
-    prompt:
-      "Open the drawing canvas and freely sketch half of something fun, then hand control to me so I can draw the other half and let you wrap it up.",
-  },
-  {
-    id: "gimp-edit",
-    label: "Retouch photo in GIMP",
-    icon: "gimp",
-    prompt:
-      "Open /workspace/input/rainbow-cat.png in GIMP, enhance its colors and contrast, and export the finished image.",
-  },
-  {
-    id: "office-report",
-    label: "Calc financials → Writer report",
-    icon: "office",
-    prompt:
-      "Create a financial summary with a chart in LibreOffice Calc, then turn it into a clean report in LibreOffice Writer.",
-  },
-];
-
-function StarterIcon({ kind }: { readonly kind: StarterTask["icon"] }) {
+function StarterIcon({ kind }: { readonly kind: StarterTaskCopy["icon"] }) {
   const cls = "size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground";
   switch (kind) {
     case "code":
@@ -120,6 +76,7 @@ export function AgentChat({
   readonly onEnsureDesktop: () => Promise<boolean>;
   readonly onActiveSessionChange?: (active: boolean) => void;
 }) {
+  const { m } = useI18n();
   const [cancellationError, setCancellationError] = useState<string>();
   const [hasInputText, setHasInputText] = useState(false);
   const [startingDesktopForTurn, setStartingDesktopForTurn] = useState(false);
@@ -219,7 +176,7 @@ export function AgentChat({
     failed?.code === "MODEL_CALL_FAILED"
       ? failed.hint !== undefined
         ? `${failed.message} ${failed.hint}`
-        : "The model is temporarily unavailable. Please try again."
+        : m.chat.modelUnavailable
       : failed?.message;
   const errorMessage = cancellationError ?? agent.error?.message ?? turnFailure;
   const hasConversationContent = !isEmpty || errorMessage !== undefined;
@@ -241,7 +198,7 @@ export function AgentChat({
   const requestCancellation = () => {
     setCancellationError(undefined);
     void agent.cancel().catch((error: unknown) => {
-      setCancellationError(toErrorMessage(error));
+      setCancellationError(toErrorMessage(error, m.chat.unableToCancel));
     });
   };
 
@@ -257,7 +214,7 @@ export function AgentChat({
       const ok = await onEnsureDesktop();
       setStartingDesktopForTurn(false);
       if (!ok) {
-        setCancellationError("Could not launch desktop.");
+        setCancellationError(m.chat.couldNotLaunchDesktop);
         return;
       }
     }
@@ -297,7 +254,7 @@ export function AgentChat({
 
   return (
     <section
-      aria-label="eve chat"
+      aria-label={m.chat.sectionAria}
       className="relative flex h-full min-h-0 flex-col bg-background text-foreground"
     >
       {showConversationLayout ? (
@@ -327,7 +284,7 @@ export function AgentChat({
                     setCancellationError(undefined);
                     await agent.respond(answers).catch((cause: unknown) => {
                       setCancellationError(
-                        cause instanceof Error ? cause.message : "Unable to submit the answer.",
+                        cause instanceof Error ? cause.message : m.chat.unableToSubmitAnswer,
                       );
                     });
                   }}
@@ -342,7 +299,7 @@ export function AgentChat({
                       <TraceIcon>
                         <BrainIcon />
                       </TraceIcon>
-                      <TraceTitle>Launching desktop…</TraceTitle>
+                      <TraceTitle>{m.chat.launchingDesktop}</TraceTitle>
                     </TraceLine>
                   </Trace>
                 </MessageContent>
@@ -359,7 +316,7 @@ export function AgentChat({
             <EveMark className="ml-0.5 h-[15px] self-start text-foreground/90" />
 
             <div className="flex flex-col gap-1.5">
-              {STARTER_TASKS.map((task) => (
+              {m.chat.starters.map((task) => (
                 <button
                   className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-3.5 py-2.5 text-left transition-colors hover:border-foreground/15 hover:bg-accent/60 disabled:pointer-events-none disabled:opacity-45"
                   disabled={composerDisabled || desktopBooting}
@@ -386,12 +343,12 @@ export function AgentChat({
           <PromptInputTextarea
             disabled={composerDisabled}
             onChange={(event) => setHasInputText(event.currentTarget.value.trim().length > 0)}
-            placeholder="Ask eve…"
+            placeholder={m.chat.askPlaceholder}
           />
           <div className="flex items-center justify-between gap-2 px-2 pt-0.5 pb-2">
             <Select disabled={composerDisabled} onValueChange={handleModelChange} value={selectedModel.id}>
               <SelectTrigger
-                aria-label="Model"
+                aria-label={m.chat.modelAria}
                 className="h-7 gap-1.5 rounded-full border-0 bg-transparent px-2.5 font-medium text-muted-foreground text-xs shadow-none hover:bg-accent/70 hover:text-foreground focus-visible:ring-1 dark:bg-transparent dark:hover:bg-accent/70 [&_svg]:size-3.5"
                 size="sm"
               >
@@ -422,6 +379,7 @@ export function AgentChat({
               hasInputText={hasInputText}
               isResuming={composerDisabled}
               onCancel={requestCancellation}
+              stopAria={m.chat.stopAria}
             />
           </div>
         </PromptInput>
@@ -435,11 +393,13 @@ function ComposerAction({
   canCancel,
   isResuming,
   onCancel,
+  stopAria,
 }: {
   readonly hasInputText: boolean;
   readonly canCancel: boolean;
   readonly isResuming: boolean;
   readonly onCancel: () => void;
+  readonly stopAria: string;
 }) {
   const attachments = usePromptInputAttachments();
   const canSubmit = hasInputText || attachments.files.length > 0;
@@ -450,7 +410,7 @@ function ComposerAction({
 
   return (
     <PromptInputButton
-      aria-label="Stop"
+      aria-label={stopAria}
       className="size-7 shrink-0 rounded-full"
       onClick={onCancel}
       variant="outline"
@@ -477,6 +437,7 @@ function ErrorMessage({ message }: { readonly message: string }) {
 }
 
 function PendingActivity({ activity }: { readonly activity: Activity }) {
+  const { m } = useI18n();
   return (
     <Message aria-live="polite" from="assistant">
       <MessageContent>
@@ -485,7 +446,7 @@ function PendingActivity({ activity }: { readonly activity: Activity }) {
             <TraceIcon>
               <BrainIcon />
             </TraceIcon>
-            <TraceTitle>{activityLabel(activity)}</TraceTitle>
+            <TraceTitle>{activityLabel(activity, m)}</TraceTitle>
           </TraceLine>
         </Trace>
       </MessageContent>
@@ -493,19 +454,19 @@ function PendingActivity({ activity }: { readonly activity: Activity }) {
   );
 }
 
-function activityLabel(activity: Activity): string {
+function activityLabel(activity: Activity, m: Messages): string {
   switch (activity.kind) {
     case "calling":
       return activity.names.join(", ");
     case "waiting-on-tasks":
-      return `Waiting on ${activity.tasks.map((task) => task.name).join(", ")}`;
+      return m.chat.waitingOn(activity.tasks.map((task) => task.name).join(", "));
     case "compacting":
-      return "Compacting";
+      return m.chat.compacting;
     default:
-      return "Thinking";
+      return m.chat.thinking;
   }
 }
 
-function toErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Unable to cancel.";
+function toErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
 }

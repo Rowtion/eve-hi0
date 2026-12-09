@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { type Locale, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { AgentChat } from "./agent-chat";
 import { BrandLockup, Hi0Mark } from "./brand-marks";
@@ -42,12 +43,7 @@ interface DesktopSnapshot {
   image?: string;
 }
 
-const BOOT_PHASES = [
-  "Starting sandbox…",
-  "Pulling image…",
-  "Booting Wayland…",
-  "Connecting…",
-] as const;
+const BOOT_PHASE_COUNT = 4;
 
 function formatRemaining(expiresAt: number | undefined, now: number): string | null {
   if (!expiresAt) return null;
@@ -67,6 +63,7 @@ export function DesktopWorkspace({
   readonly sessionId?: string;
   readonly sessionless?: boolean;
 }) {
+  const { locale, m, setLocale } = useI18n();
   const [auth, setAuth] = useState<AuthStatus | null>(null);
   const [desktop, setDesktop] = useState<DesktopSnapshot | null>(null);
   const [booting, setBooting] = useState(false);
@@ -190,7 +187,7 @@ export function DesktopWorkspace({
       return;
     }
     const timer = window.setInterval(() => {
-      setBootPhaseIdx((prev) => Math.min(prev + 1, BOOT_PHASES.length - 1));
+      setBootPhaseIdx((prev) => Math.min(prev + 1, BOOT_PHASE_COUNT - 1));
     }, 3_000);
     return () => window.clearInterval(timer);
   }, [booting]);
@@ -225,7 +222,7 @@ export function DesktopWorkspace({
           const res = await fetch("/api/desktop/start", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ forceRestart }),
+            body: JSON.stringify({ forceRestart, locale }),
           });
           const data = (await res.json()) as {
             ok?: boolean;
@@ -233,14 +230,14 @@ export function DesktopWorkspace({
             error?: string;
           };
           if (!res.ok || !data.ok || !data.desktop) {
-            setDesktopError(data.error || "Failed to launch desktop.");
+            setDesktopError(data.error || m.workspace.failedToLaunch);
             return false;
           }
           setDesktop(data.desktop);
           setIframeKey((k) => k + 1);
           return true;
         } catch (err) {
-          setDesktopError(err instanceof Error ? err.message : "Network error.");
+          setDesktopError(err instanceof Error ? err.message : m.common.networkError);
           return false;
         } finally {
           setBooting(false);
@@ -251,7 +248,7 @@ export function DesktopWorkspace({
       startInFlightRef.current = task;
       return task;
     },
-    [desktop?.status],
+    [desktop?.status, locale, m.common.networkError, m.workspace.failedToLaunch],
   );
 
   const stopDesktop = useCallback(async () => {
@@ -266,11 +263,11 @@ export function DesktopWorkspace({
         image: prev?.image,
       }));
     } catch {
-      setDesktopError("Unable to stop sandbox.");
+      setDesktopError(m.workspace.unableToStop);
     } finally {
       setStopping(false);
     }
-  }, [stopping]);
+  }, [m.workspace.unableToStop, stopping]);
 
   const extendDesktop = useCallback(async () => {
     if (extending) return;
@@ -292,6 +289,26 @@ export function DesktopWorkspace({
   }, []);
 
   const desktopReady = desktop?.status === "ready" && Boolean(desktop.desktopUrl);
+
+  const handleToggleLocale = useCallback(() => {
+    const next: Locale = locale === "zh" ? "en" : "zh";
+    setLocale(next);
+    if (desktopReady) {
+      void fetch("/api/desktop/locale", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locale: next }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { synced?: boolean } | null) => {
+          if (data?.synced) {
+            setIframeKey((k) => k + 1);
+          }
+        })
+        .catch(() => undefined);
+    }
+  }, [desktopReady, locale, setLocale]);
+
   const embedSrc = useMemo(() => {
     if (!desktop?.desktopUrl) return null;
     const base = desktop.desktopUrl.replace(/\/+$/, "");
@@ -325,7 +342,7 @@ export function DesktopWorkspace({
       <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b bg-background px-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <a
-            aria-label="eve × Hi0 Home"
+            aria-label={m.workspace.homeAria}
             className="inline-flex items-center transition-opacity hover:opacity-80"
             href="/"
           >
@@ -334,25 +351,34 @@ export function DesktopWorkspace({
 
           <div className="flex items-center gap-1">
             <a
-              aria-label="GitHub repository"
+              aria-label={m.workspace.githubAria}
               className="inline-flex size-6.5 items-center justify-center rounded-md border border-border bg-transparent text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-accent/60 hover:text-foreground"
               href="https://github.com/Rowtion/eve-hi0"
               rel="noreferrer"
               target="_blank"
-              title="GitHub"
+              title={m.workspace.githubTitle}
             >
               <svg aria-hidden="true" className="size-3.5 fill-current" viewBox="0 0 16 16">
                 <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
               </svg>
             </a>
             <button
-              aria-label="How it works"
+              aria-label={m.workspace.howItWorks}
               className="inline-flex size-6.5 items-center justify-center rounded-md border border-border bg-transparent font-medium text-muted-foreground text-xs transition-colors hover:border-foreground/20 hover:bg-accent/60 hover:text-foreground"
               onClick={openHowItWorks}
-              title="How it works"
+              title={m.workspace.howItWorks}
               type="button"
             >
               ?
+            </button>
+            <button
+              aria-label={m.common.languageToggleTooltip}
+              className="inline-flex h-6.5 min-w-6.5 items-center justify-center rounded-md border border-border bg-transparent px-1.5 font-medium text-[11px] text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-accent/60 hover:text-foreground"
+              onClick={handleToggleLocale}
+              title={m.common.languageToggleTooltip}
+              type="button"
+            >
+              {m.common.languageToggleLabel}
             </button>
           </div>
 
@@ -360,7 +386,7 @@ export function DesktopWorkspace({
             <>
               <span aria-hidden="true" className="h-3.5 w-px bg-border" />
               <Button
-                aria-label="Start a new chat"
+                aria-label={m.workspace.newChatAria}
                 className="h-7 gap-1 px-2 text-muted-foreground text-xs hover:text-foreground"
                 onClick={() => window.location.assign("/")}
                 size="sm"
@@ -368,7 +394,7 @@ export function DesktopWorkspace({
                 variant="ghost"
               >
                 <PlusIcon className="size-3.5" />
-                <span>New</span>
+                <span>{m.workspace.newChat}</span>
               </Button>
             </>
           ) : null}
@@ -387,7 +413,7 @@ export function DesktopWorkspace({
             type="button"
           >
             <MessageSquareIcon className="size-3" />
-            Chat
+            {m.workspace.tabChat}
           </button>
           <button
             className={cn(
@@ -400,7 +426,7 @@ export function DesktopWorkspace({
             type="button"
           >
             <MonitorIcon className="size-3" />
-            Desktop
+            {m.workspace.tabDesktop}
           </button>
         </div>
 
@@ -410,7 +436,9 @@ export function DesktopWorkspace({
             <>
               <div className="hidden items-center gap-1.5 pr-1 text-[11px] text-muted-foreground sm:flex">
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />
-                <span className="font-mono tabular-nums">{remainingLabel ?? "Live"}</span>
+                <span className="font-mono tabular-nums">
+                  {remainingLabel ?? m.workspace.liveStatus}
+                </span>
               </div>
 
               {desktop?.mode === "vercel-sandbox" ? (
@@ -419,7 +447,7 @@ export function DesktopWorkspace({
                   disabled={extending}
                   onClick={() => void extendDesktop()}
                   size="sm"
-                  title="Extend session by 10 minutes"
+                  title={m.workspace.extendTooltip}
                   type="button"
                   variant="ghost"
                 >
@@ -428,11 +456,11 @@ export function DesktopWorkspace({
               ) : null}
 
               <Button
-                aria-label="Reload desktop frame"
+                aria-label={m.workspace.reloadDesktopAria}
                 className="size-7 p-0 text-muted-foreground hover:text-foreground"
                 onClick={() => setIframeKey((k) => k + 1)}
                 size="icon-sm"
-                title="Reload desktop"
+                title={m.workspace.reloadDesktop}
                 type="button"
                 variant="ghost"
               >
@@ -444,11 +472,11 @@ export function DesktopWorkspace({
                   asChild
                   className="hidden size-7 p-0 text-muted-foreground hover:text-foreground md:inline-flex"
                   size="icon-sm"
-                  title="Open desktop in new tab"
+                  title={m.workspace.openNewTab}
                   variant="ghost"
                 >
                   <a
-                    aria-label="Open desktop in new tab"
+                    aria-label={m.workspace.openNewTab}
                     href={desktop.desktopUrl}
                     rel="noreferrer"
                     target="_blank"
@@ -464,12 +492,14 @@ export function DesktopWorkspace({
                   disabled={stopping}
                   onClick={() => void stopDesktop()}
                   size="sm"
-                  title="Stop sandbox"
+                  title={m.workspace.stopTooltip}
                   type="button"
                   variant="ghost"
                 >
                   <PowerOffIcon className="size-3.5" />
-                  <span className="hidden sm:inline">{stopping ? "Stopping" : "Stop"}</span>
+                  <span className="hidden sm:inline">
+                    {stopping ? m.workspace.stopping : m.workspace.stop}
+                  </span>
                 </Button>
               ) : null}
             </>
@@ -486,17 +516,17 @@ export function DesktopWorkspace({
               ) : (
                 <PlayIcon className="size-3 fill-current" />
               )}
-              <span>{booting ? "Booting" : "Launch"}</span>
+              <span>{booting ? m.workspace.booting : m.workspace.launch}</span>
             </Button>
           )}
 
           {auth.passwordRequired ? (
             <Button
-              aria-label="Sign out"
+              aria-label={m.workspace.signOut}
               className="size-7 p-0 text-muted-foreground hover:text-foreground"
               onClick={() => void signOut()}
               size="icon-sm"
-              title="Sign out"
+              title={m.workspace.signOut}
               type="button"
               variant="ghost"
             >
@@ -534,7 +564,7 @@ export function DesktopWorkspace({
 
         {/* Hairline split resize handle */}
         <div
-          aria-label="Resize split panels"
+          aria-label={m.workspace.resizeAria}
           aria-orientation="vertical"
           className="group relative hidden w-px shrink-0 cursor-col-resize bg-border lg:block"
           onPointerDown={() => setDraggingSplit(true)}
@@ -551,7 +581,7 @@ export function DesktopWorkspace({
         {/* Right Pane: Hi0 Wayland Desktop (kept mounted offscreen on narrow Chat tab) */}
         <section
           aria-hidden={mobileTab !== "desktop" ? true : undefined}
-          aria-label="Hi0 desktop"
+          aria-label={m.workspace.desktopAria}
           className={cn(
             "relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--stage-bg)]",
             mobileTab === "desktop"
@@ -569,7 +599,7 @@ export function DesktopWorkspace({
                 )}
                 key={`${embedSrc}:${iframeKey}`}
                 src={embedSrc}
-                title="Hi0 Desktop"
+                title={m.workspace.desktopTitle}
               />
             </div>
           ) : (
@@ -585,12 +615,12 @@ export function DesktopWorkspace({
                       <div
                         className="h-full rounded-full bg-foreground/75 transition-all duration-700"
                         style={{
-                          width: `${Math.min(92, ((bootPhaseIdx + 1) / BOOT_PHASES.length) * 85)}%`,
+                          width: `${Math.min(92, ((bootPhaseIdx + 1) / BOOT_PHASE_COUNT) * 85)}%`,
                         }}
                       />
                     </div>
                     <span className="font-mono text-muted-foreground text-xs">
-                      {BOOT_PHASES[bootPhaseIdx]}
+                      {m.workspace.bootPhases[bootPhaseIdx]}
                     </span>
                   </div>
                 ) : (
@@ -611,7 +641,7 @@ export function DesktopWorkspace({
                       type="button"
                     >
                       <PlayIcon className="size-3.5 fill-current" />
-                      Launch Desktop
+                      {m.workspace.launchDesktop}
                     </Button>
                   </div>
                 )}
@@ -633,11 +663,11 @@ export function DesktopWorkspace({
             <BrandLockup size="sm" />
             <span aria-hidden="true" className="h-3 w-px bg-border" />
             <h2 className="font-medium text-foreground text-xs" id="hi0-how-title">
-              How it works
+              {m.workspace.howItWorks}
             </h2>
           </div>
           <button
-            aria-label="Close"
+            aria-label={m.common.close}
             className="inline-flex size-6.5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             onClick={closeHowItWorks}
             type="button"
@@ -647,35 +677,17 @@ export function DesktopWorkspace({
         </div>
 
         <div className="space-y-3.5 px-4 py-4 text-[13px] leading-relaxed">
-          <div className="flex gap-3">
-            <span className="mt-0.5 font-mono text-[11px] text-muted-foreground">01</span>
-            <div>
-              <p className="font-medium text-foreground">Durable eve agent</p>
-              <p className="mt-0.5 text-muted-foreground text-xs">
-                Orchestrates multi-step tasks with checkpointed turns and connects to your live desktop over dynamic MCP.
-              </p>
+          {m.workspace.howSteps.map((step, idx) => (
+            <div className="flex gap-3" key={step.title}>
+              <span className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                0{idx + 1}
+              </span>
+              <div>
+                <p className="font-medium text-foreground">{step.title}</p>
+                <p className="mt-0.5 text-muted-foreground text-xs">{step.body}</p>
+              </div>
             </div>
-          </div>
-
-          <div className="flex gap-3">
-            <span className="mt-0.5 font-mono text-[11px] text-muted-foreground">02</span>
-            <div>
-              <p className="font-medium text-foreground">120 FPS pure Wayland desktop</p>
-              <p className="mt-0.5 text-muted-foreground text-xs">
-                Boots an isolated Debian microVM in Vercel Sandbox running Chromium, VS Code, GIMP, LibreOffice, and Canvas streamed natively via wlandr—no VNC.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex gap-3">
-            <span className="mt-0.5 font-mono text-[11px] text-muted-foreground">03</span>
-            <div>
-              <p className="font-medium text-foreground">Instant human takeover</p>
-              <p className="mt-0.5 text-muted-foreground text-xs">
-                Take over with your mouse and keyboard anytime—or step in when eve hands off—then click the top check button to hand control back.
-              </p>
-            </div>
-          </div>
+          ))}
         </div>
 
         <div className="flex items-center justify-between border-t bg-muted/35 px-4 py-2.5 text-xs">
@@ -712,7 +724,7 @@ export function DesktopWorkspace({
             type="button"
             variant="secondary"
           >
-            Done
+            {m.common.done}
           </Button>
         </div>
       </dialog>

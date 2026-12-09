@@ -45,6 +45,7 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
+import { type Messages, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export type AgentAnswer = {
@@ -158,6 +159,7 @@ function Steps({
   readonly steps: readonly Step[];
   readonly view: SessionView;
 }) {
+  const { m } = useI18n();
   const [open, setOpen] = useState<boolean>();
   const states = steps.map((step) => stepState(step, view));
   const working = states.some((state) => state === "working");
@@ -207,13 +209,15 @@ function Steps({
             <TraceLine status={working ? "running" : failed > 0 ? "error" : undefined}>
               <TraceTitle>
                 {working
-                  ? "Working"
+                  ? m.message.working
                   : waiting
-                    ? "Waiting for you"
-                    : `Worked${duration(steps, view) ?? ""}`}
+                    ? m.message.waitingForYou
+                    : m.message.worked(durationSeconds(steps, view))}
               </TraceTitle>
               <TraceDescription>
-                {failed > 0 ? `${failed} of ${steps.length} failed` : `${steps.length} steps`}
+                {failed > 0
+                  ? m.message.stepsFailed(failed, steps.length)
+                  : m.message.stepsCount(steps.length)}
               </TraceDescription>
             </TraceLine>
           </TraceCollapsibleTrigger>
@@ -260,8 +264,8 @@ function stepState(step: Step, view: SessionView): "working" | "waiting" | "fail
   return status === "error" ? "failed" : status === undefined ? "done" : "working";
 }
 
-/** " for 12s": from the first step's start to the last one's end, when facts report times. */
-function duration(steps: readonly Step[], view: SessionView): string | undefined {
+/** Elapsed seconds from the first step's start to the last one's end, when facts report times. */
+function durationSeconds(steps: readonly Step[], view: SessionView): number | undefined {
   const times = steps.flatMap((step) => {
     const observed = step.type === "tool" ? call(view, step.callId) : part(view, step.id ?? "");
     if (observed?.startedAt === undefined) return [];
@@ -269,21 +273,23 @@ function duration(steps: readonly Step[], view: SessionView): string | undefined
   });
   if (times.length === 0) return undefined;
   const seconds = Math.round((Math.max(...times) - Math.min(...times)) / 1000);
-  if (seconds < 1) return undefined;
-  return seconds < 60 ? ` for ${seconds}s` : ` for ${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  return seconds < 1 ? undefined : seconds;
 }
 
-/** How a call's line reads in each state: its status, and a word on why. */
+/** How a call's line reads in each state: its status, and a localized note on why. */
 const CALL_LINES: Record<
   CallState,
-  { readonly status?: "running" | "error" | "pending"; readonly note?: string }
+  {
+    readonly status?: "running" | "error" | "pending";
+    readonly note?: (m: Messages) => string;
+  }
 > = {
-  approval: { note: "Needs approval", status: "pending" },
-  blocked: { note: "Waiting for you", status: "running" },
-  cancelled: { note: "Stopped" },
+  approval: { note: (m) => m.message.needsApproval, status: "pending" },
+  blocked: { note: (m) => m.message.waitingForYou, status: "running" },
+  cancelled: { note: (m) => m.message.stopped },
   completed: {},
-  failed: { note: "Failed", status: "error" },
-  rejected: { note: "Denied" },
+  failed: { note: (m) => m.message.failed, status: "error" },
+  rejected: { note: (m) => m.message.denied },
   requested: { status: "pending" },
   running: { status: "running" },
 };
@@ -295,12 +301,15 @@ function ToolLine({
   readonly part: EveToolPart;
   readonly state: CallState | undefined;
 }) {
+  const { m } = useI18n();
   // A call the model is still writing has no row yet.
-  const { note, status } = state === undefined ? { status: "running" as const } : CALL_LINES[state];
+  const entry = state === undefined ? { status: "running" as const } : CALL_LINES[state];
+  const note = entry.note?.(m);
+  const { status } = entry;
   // An answer waits on its approval until every approval asked with it is decided.
   const answered =
     state === "approval" && part.interaction?.answer !== undefined
-      ? "Response submitted"
+      ? m.message.responseSubmitted
       : undefined;
   const Icon = part.name === "bash" ? TerminalIcon : part.kind === "agent" ? BotIcon : WrenchIcon;
   const line = (
@@ -362,6 +371,7 @@ function McpAwareToolOutput({
   readonly output: unknown;
   readonly errorText: string | undefined;
 }) {
+  const { m } = useI18n();
   const mcpItems = errorText ? null : parseMcpImageContent(output);
   if (!mcpItems) {
     return <ToolOutput errorText={errorText} output={output} />;
@@ -379,7 +389,7 @@ function McpAwareToolOutput({
       {imageParts.map((img, idx) => (
         <div className="overflow-hidden rounded-lg border bg-neutral-950/80" key={idx}>
           <img
-            alt="Hi0 desktop verification screenshot"
+            alt={m.message.screenshotAlt}
             className="max-h-60 w-full object-contain"
             src={`data:${img.mimeType || "image/jpeg"};base64,${img.data}`}
           />
@@ -391,6 +401,7 @@ function McpAwareToolOutput({
 }
 
 function ReasoningLine({ part }: { readonly part: Extract<Step, { type: "reasoning" }> }) {
+  const { m } = useI18n();
   const [open, setOpen] = useState<boolean>();
   const running = part.state === "streaming";
   const line = (
@@ -398,7 +409,7 @@ function ReasoningLine({ part }: { readonly part: Extract<Step, { type: "reasoni
       <TraceIcon>
         <BrainIcon />
       </TraceIcon>
-      <TraceTitle>{running ? "Thinking" : "Thought"}</TraceTitle>
+      <TraceTitle>{running ? m.message.thinking : m.message.thought}</TraceTitle>
     </TraceLine>
   );
   if (part.text.length === 0) return line;
@@ -422,6 +433,7 @@ function QuestionRequest({
   readonly answer?: AgentAnswer;
   readonly onAnswers: (responses: readonly AgentAnswer[]) => void | Promise<void>;
 }) {
+  const { m } = useI18n();
   const options = interaction.request.options ?? [];
   const acceptsFreeform = interaction.request.allowFreeform === true || options.length === 0;
   const disabled = !canRespond || answer !== undefined;
@@ -473,11 +485,11 @@ function QuestionRequest({
           ))}
           {acceptsFreeform ? (
             <QuestionnaireInput
-              aria-label="Answer"
+              aria-label={m.message.answerAria}
               className={cn(answer?.text !== undefined && "disabled:opacity-100")}
               defaultValue={answer?.text}
               disabled={disabled}
-              placeholder="Type your answer…"
+              placeholder={m.message.answerPlaceholder}
             />
           ) : null}
         </QuestionnaireChoices>
@@ -485,7 +497,7 @@ function QuestionRequest({
       </QuestionnaireItem>
       {disabled ? null : (
         <QuestionnaireActions>
-          <QuestionnaireSubmit size="sm">Answer</QuestionnaireSubmit>
+          <QuestionnaireSubmit size="sm">{m.message.answerSubmit}</QuestionnaireSubmit>
         </QuestionnaireActions>
       )}
     </Questionnaire>
@@ -493,7 +505,8 @@ function QuestionRequest({
 }
 
 function AttachmentPart({ part }: { readonly part: EveFilePart }) {
-  const label = part.filename ?? "Attachment";
+  const { m } = useI18n();
+  const label = part.filename ?? m.message.attachmentFallback;
   const detail = [part.mediaType, formatBytes(part.size)].filter(Boolean).join(" - ");
   const isImage = part.mediaType.startsWith("image/") && part.url !== undefined;
   const Icon = isImage ? ImageIcon : FileIcon;
@@ -547,8 +560,9 @@ function InteractionPrompt({
 }
 
 function SignInPrompt({ part }: { readonly part: EveInteractionPart }) {
+  const { m } = useI18n();
   const signIn = part.request.signIn;
-  const name = signIn?.displayName ?? signIn?.name ?? "the service";
+  const name = signIn?.displayName ?? signIn?.name ?? m.message.serviceFallback;
   const isCompleted = part.status === "settled";
   const isAuthorized = part.outcome === "accepted";
   const instructions = signIn?.instructions;
@@ -576,9 +590,9 @@ function SignInPrompt({ part }: { readonly part: EveInteractionPart }) {
           <span className="min-w-0">
             {isCompleted
               ? isAuthorized
-                ? `${name} connected`
-                : `${name} authorization ${signInEnding(part.outcome ?? "withdrawn")}`
-              : `Connect ${name}`}
+                ? m.message.serviceConnected(name)
+                : m.message.serviceAuthEnded(name, signInEnding(part.outcome ?? "withdrawn"))
+              : m.message.connectService(name)}
           </span>
         </p>
         {description ? (
@@ -597,13 +611,13 @@ function SignInPrompt({ part }: { readonly part: EveInteractionPart }) {
               size="sm"
             >
               <a href={activeSignIn.url} rel="noreferrer" target="_blank">
-                <span className="min-w-0">Connect {name}</span>
+                <span className="min-w-0">{m.message.connectService(name)}</span>
               </a>
             </Button>
           ) : null}
           {activeSignIn.userCode ? (
             <div className="flex min-h-8 min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1 px-1 py-1.5 text-sm leading-5">
-              <span className="text-muted-foreground">Code</span>
+              <span className="text-muted-foreground">{m.message.codeLabel}</span>
               <code className="min-w-0 select-all font-mono text-sm leading-5">
                 {activeSignIn.userCode}
               </code>
@@ -638,6 +652,7 @@ function InteractionActions({
   readonly asks: Asks;
   readonly interaction: Interaction;
 }) {
+  const { m } = useI18n();
   const selectedOption = interaction.request.options?.find(
     (option) => option.id === answer?.optionId,
   );
@@ -647,7 +662,7 @@ function InteractionActions({
       <p className="font-medium text-sm leading-snug">{interaction.request.prompt}</p>
       {answer ? (
         <p className="text-muted-foreground text-sm">
-          Responded: {selectedOption?.label ?? answer.text ?? answer.optionId}
+          {m.message.respondedPrefix} {selectedOption?.label ?? answer.text ?? answer.optionId}
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">

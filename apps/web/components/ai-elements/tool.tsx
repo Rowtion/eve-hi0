@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
 import { isValidElement } from "react";
@@ -22,6 +23,7 @@ export const BashToolContent = ({
   errorText,
   ...props
 }: BashToolContentProps) => {
+  const { m } = useI18n();
   const command = getRecordValue(input, "command");
   const stdout = getRecordValue(output, "stdout") ?? (typeof output === "string" ? output : "");
   const stderr = getRecordValue(output, "stderr") ?? errorText ?? "";
@@ -40,14 +42,16 @@ export const BashToolContent = ({
         <pre className="overflow-x-auto whitespace-pre-wrap rounded-md bg-muted/50 p-3 font-mono text-xs leading-relaxed">
           <code>
             <span className="mb-2 block font-sans text-[10px] text-muted-foreground uppercase tracking-wide">
-              Output
+              {m.tool.output}
             </span>
             {stdout ? <span className="block">{String(stdout).trimEnd()}</span> : null}
             {stderr ? (
               <span className="block text-destructive">{String(stderr).trimEnd()}</span>
             ) : null}
             {typeof exitCode === "number" && exitCode !== 0 ? (
-              <span className="block text-muted-foreground">Exited with code {exitCode}</span>
+              <span className="block text-muted-foreground">
+                {m.tool.exitedWithCode(exitCode)}
+              </span>
             ) : null}
           </code>
         </pre>
@@ -69,20 +73,23 @@ export type ToolInputProps = ComponentProps<"div"> & {
   input: unknown;
 };
 
-export const ToolInput = ({ className, input, ...props }: ToolInputProps) => (
-  <div className={cn("overflow-hidden rounded-md bg-muted/50", className)} {...props}>
-    <span className="block px-3 pt-3 font-sans text-[10px] text-muted-foreground uppercase tracking-wide">
-      Parameters
-    </span>
-    <div>
-      <CodeBlock
-        className={compactCodeBlockClassName}
-        code={JSON.stringify(input, null, 2)}
-        language="json"
-      />
+export const ToolInput = ({ className, input, ...props }: ToolInputProps) => {
+  const { m } = useI18n();
+  return (
+    <div className={cn("overflow-hidden rounded-md bg-muted/50", className)} {...props}>
+      <span className="block px-3 pt-3 font-sans text-[10px] text-muted-foreground uppercase tracking-wide">
+        {m.tool.parameters}
+      </span>
+      <div>
+        <CodeBlock
+          className={compactCodeBlockClassName}
+          code={JSON.stringify(input, null, 2)}
+          language="json"
+        />
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export type ToolOutputProps = ComponentProps<"div"> & {
   output: unknown;
@@ -90,6 +97,7 @@ export type ToolOutputProps = ComponentProps<"div"> & {
 };
 
 export const ToolOutput = ({ className, output, errorText, ...props }: ToolOutputProps) => {
+  const { m } = useI18n();
   if (!(output || errorText)) {
     return null;
   }
@@ -118,7 +126,7 @@ export const ToolOutput = ({ className, output, errorText, ...props }: ToolOutpu
       {...props}
     >
       <span className="block px-3 pt-3 font-sans text-[10px] text-muted-foreground uppercase tracking-wide">
-        {errorText ? "Error" : "Result"}
+        {errorText ? m.tool.error : m.tool.result}
       </span>
       {errorText && <div className="px-3 pt-2 pb-3">{errorText}</div>}
       {Output}

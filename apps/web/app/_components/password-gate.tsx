@@ -4,6 +4,7 @@ import { AlertCircleIcon, ArrowRightIcon, Loader2Icon, LockIcon } from "lucide-r
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/lib/i18n";
 import { BrandLockup } from "./brand-marks";
 
 export function PasswordGate({
@@ -13,6 +14,7 @@ export function PasswordGate({
   readonly passwordConfigured: boolean;
   readonly onAuthenticated: () => void;
 }) {
+  const { m, toggleLocale } = useI18n();
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,13 +32,15 @@ export function PasswordGate({
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
-        setError(data.error || "Incorrect password.");
+        setError(
+          res.status === 401 ? m.gate.incorrectPassword : data.error || m.gate.incorrectPassword,
+        );
         return;
       }
       setPassword("");
       onAuthenticated();
     } catch {
-      setError("Network error.");
+      setError(m.common.networkError);
     } finally {
       setSubmitting(false);
     }
@@ -46,20 +50,32 @@ export function PasswordGate({
     <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-background px-6 text-foreground">
       <div aria-hidden="true" className="hi0-stage-backdrop pointer-events-none absolute inset-0 opacity-70" />
 
+      <div className="absolute top-3.5 right-4 z-20">
+        <button
+          aria-label={m.common.languageToggleTooltip}
+          className="inline-flex h-6.5 min-w-6.5 items-center justify-center rounded-md border border-border bg-background/80 px-1.5 font-medium text-[11px] text-muted-foreground backdrop-blur-xs transition-colors hover:border-foreground/20 hover:bg-accent/60 hover:text-foreground"
+          onClick={toggleLocale}
+          title={m.common.languageToggleTooltip}
+          type="button"
+        >
+          {m.common.languageToggleLabel}
+        </button>
+      </div>
+
       <div className="relative z-10 flex w-full max-w-[296px] flex-col items-center gap-7">
         <BrandLockup size="md" />
 
         {passwordConfigured ? (
           <form className="w-full space-y-2.5" onSubmit={(e) => void handleSubmit(e)}>
             <Input
-              aria-label="Password"
+              aria-label={m.gate.passwordPlaceholder}
               autoComplete="current-password"
               autoFocus
               className="h-10 rounded-xl bg-card px-3.5 text-sm shadow-none"
               disabled={submitting}
               id="eve-hi0-password"
               onChange={(e) => setPassword(e.currentTarget.value)}
-              placeholder="Password"
+              placeholder={m.gate.passwordPlaceholder}
               required
               type="password"
               value={password}
@@ -84,7 +100,7 @@ export function PasswordGate({
                 <Loader2Icon className="size-3.5 animate-spin" />
               ) : (
                 <>
-                  <span>Continue</span>
+                  <span>{m.gate.continueLabel}</span>
                   <ArrowRightIcon className="size-3.5" />
                 </>
               )}
@@ -94,8 +110,9 @@ export function PasswordGate({
           <div className="flex w-full items-center gap-2.5 rounded-xl border bg-card px-3.5 py-3 text-muted-foreground text-xs">
             <LockIcon className="size-3.5 shrink-0" />
             <span>
-              Set <code className="font-mono text-foreground">EVE_CHAT_PASSWORD</code> in Vercel
-              environment variables.
+              {m.gate.envPrefix}
+              <code className="font-mono text-foreground">EVE_CHAT_PASSWORD</code>
+              {m.gate.envSuffix}
             </span>
           </div>
         )}
