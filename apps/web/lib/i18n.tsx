@@ -222,7 +222,7 @@ const EN_MESSAGES: Messages = {
         label: "Photo Retouching",
         icon: "gimp",
         prompt:
-          "Retouch the sample cat photo in the workspace—brighten it up, enhance the colors and lighting, and export the final image.",
+          "Retouch the wildlife photo in the workspace—recover the shadow details on the bird, balance the water light and colors, and export a clean final shot.",
       },
       {
         id: "office-report",
@@ -375,7 +375,7 @@ const ZH_MESSAGES: Messages = {
         label: "专业修图",
         icon: "gimp",
         prompt:
-          "帮我把工作区里那张猫咪图精修一下，提亮画面、优化色彩和光影层次，最后导出成片。",
+          "帮我把工作区里那张实拍水鸟照片精修一下，拉回暗部羽毛细节、优化水面光影和色彩层次，导出最终成片。",
       },
       {
         id: "office-report",

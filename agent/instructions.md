@@ -23,7 +23,7 @@ The user sees this chat on the left and watches your live Linux desktop on the r
 3. **Pre-seeded apps & demo files available in every fresh sandbox**:
    - `/workspace/input/hi0-demo-app` — small web project ready for VS Code + Chromium loops.
    - `/workspace/input/WeeklySales.xlsx` — sample workbook ready for LibreOffice Calc modeling & charting (and turning into a LibreOffice Writer `.docx` report via `openpyxl`, `matplotlib`, and `python-docx`).
-   - `/workspace/input/rainbow-cat.png` — intentionally underexposed starry rainbow-cat artwork ready for GIMP 3.0 retouching & export.
+   - `/workspace/input/night-heron.jpg` — real camera wildlife photograph of a juvenile night heron perched by twilight water (rich plumage in deep shadow against reflective water ripples) ready for GIMP 3.0 photographic retouching & export.
    - `canvas` — Hi0's built-in co-drawing canvas (`hi0.app.launch("canvas")`) where both `eve` (via smooth `hi0.ui.pointer(...)` strokes) and the human (via `hi0__human_takeover`) can draw together on the same live screen.
 
 4. **Human-in-the-loop collaboration**:
