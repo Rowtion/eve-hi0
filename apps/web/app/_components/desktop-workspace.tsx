@@ -107,8 +107,19 @@ export function DesktopWorkspace({
     el.addEventListener("click", onBackdropClick);
     return () => el.removeEventListener("click", onBackdropClick);
   }, []);
+  const [activeSessionId, setActiveSessionId] = useState<string | undefined>(sessionId);
+  const [chatResetKey, setChatResetKey] = useState(0);
   const [hasActiveSession, setHasActiveSession] = useState(Boolean(sessionId));
   const startInFlightRef = useRef<Promise<boolean> | null>(null);
+
+  const handleNewChat = useCallback(() => {
+    setActiveSessionId(undefined);
+    setHasActiveSession(false);
+    setChatResetKey((k) => k + 1);
+    if (window.location.pathname !== "/") {
+      History.prototype.replaceState.call(window.history, window.history.state, "", "/");
+    }
+  }, []);
 
   // Sync explicit theme query param to the embedded Hi0 iframe (ensures Safari theme parity).
   useEffect(() => {
@@ -347,6 +358,13 @@ export function DesktopWorkspace({
             aria-label={m.workspace.homeAria}
             className="inline-flex items-center transition-opacity hover:opacity-80"
             href="/"
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+                return;
+              }
+              event.preventDefault();
+              if (hasActiveSession) handleNewChat();
+            }}
           >
             <BrandLockup size="sm" />
           </a>
@@ -377,22 +395,19 @@ export function DesktopWorkspace({
             </button>
           </div>
 
-          {hasActiveSession ? (
-            <>
-              <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border/90" />
-              <Button
-                aria-label={m.workspace.newChatAria}
-                className="h-7 gap-1 rounded-md px-2 font-medium text-[0.75rem] text-muted-foreground hover:text-foreground"
-                onClick={() => window.location.assign("/")}
-                size="sm"
-                type="button"
-                variant="ghost"
-              >
-                <PlusIcon className="size-3.5" strokeWidth={1.75} />
-                <span>{m.workspace.newChat}</span>
-              </Button>
-            </>
-          ) : null}
+          <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border/90" />
+          <Button
+            aria-label={m.workspace.newChatAria}
+            className="h-7 gap-1 rounded-md px-2 font-medium text-[0.75rem] text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+            disabled={!hasActiveSession}
+            onClick={handleNewChat}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            <PlusIcon className="size-3.5" strokeWidth={1.75} />
+            <span>{m.workspace.newChat}</span>
+          </Button>
         </div>
 
         {/* Quiet desktop session controls */}
@@ -513,10 +528,11 @@ export function DesktopWorkspace({
               desktopBooting={booting}
               desktopExpiresAt={desktop?.expiresAt}
               desktopReady={desktopReady}
+              key={chatResetKey}
               onActiveSessionChange={setHasActiveSession}
               onDesktopExpiresAtChange={handleDesktopExpiresAtChange}
               onEnsureDesktop={() => startDesktop(false)}
-              sessionId={sessionId}
+              sessionId={activeSessionId}
               sessionless={sessionless}
             />
           </div>
