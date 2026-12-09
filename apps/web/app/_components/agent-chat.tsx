@@ -69,14 +69,18 @@ export function AgentChat({
   sessionId,
   desktopReady,
   desktopBooting,
+  desktopExpiresAt,
   onEnsureDesktop,
+  onDesktopExpiresAtChange,
   onActiveSessionChange,
 }: {
   readonly sessionId?: string;
   readonly sessionless?: boolean;
   readonly desktopReady: boolean;
   readonly desktopBooting: boolean;
+  readonly desktopExpiresAt?: number;
   readonly onEnsureDesktop: () => Promise<boolean>;
+  readonly onDesktopExpiresAtChange?: (expiresAt: number) => void;
   readonly onActiveSessionChange?: (active: boolean) => void;
 }) {
   const { locale, m } = useI18n();
@@ -205,9 +209,16 @@ export function AgentChat({
     const prevBusy = wasBusyRef.current;
     wasBusyRef.current = isBusy;
     if (prevBusy && !isBusy && desktopReady && now.kind !== "waiting-on-interaction") {
-      void fetch("/api/desktop/release", { method: "POST" }).catch(() => undefined);
+      void fetch("/api/desktop/release", { method: "POST" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { expiresAt?: number } | null) => {
+          if (typeof data?.expiresAt === "number") {
+            onDesktopExpiresAtChange?.(data.expiresAt);
+          }
+        })
+        .catch(() => undefined);
     }
-  }, [desktopReady, isBusy, now.kind]);
+  }, [desktopReady, isBusy, now.kind, onDesktopExpiresAtChange]);
 
   const requestCancellation = () => {
     setCancellationError(undefined);
@@ -238,6 +249,16 @@ export function AgentChat({
         setCancellationError(m.chat.couldNotLaunchDesktop);
         throw new Error(m.chat.couldNotLaunchDesktop);
       }
+    } else if (desktopExpiresAt && desktopExpiresAt - Date.now() < 6 * 60 * 1000) {
+      // Quietly top up the sandbox before starting a new turn so it never expires mid-run.
+      void fetch("/api/desktop/extend", { method: "POST" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { ok?: boolean; expiresAt?: number } | null) => {
+          if (data?.ok && typeof data.expiresAt === "number") {
+            onDesktopExpiresAtChange?.(data.expiresAt);
+          }
+        })
+        .catch(() => undefined);
     }
 
     let uploadedPaths: string[] = [];

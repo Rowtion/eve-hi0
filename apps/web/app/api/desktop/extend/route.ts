@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   }
 
   if (isRateLimitEnabled() && !isPasswordProtectionRequired()) {
-    const maxExtends = readPositiveIntEnv("HI0_RL_EXTEND_PER_HOUR", 3);
+    const maxExtends = readPositiveIntEnv("HI0_RL_EXTEND_PER_HOUR", 6);
     const ip = extractClientIp(request.headers);
     const check = checkSlidingWindow(`sandbox:extend:${ip}`, maxExtends, HOUR_MS);
     if (!check.allowed) {
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const expiresAt = await extendDesktopSandbox(existing.sandboxName, 5 * 60 * 1000);
+    const expiresAt = await extendDesktopSandbox(existing.sandboxName, 10 * 60 * 1000);
     const updated = {
       sandboxName: existing.sandboxName,
       desktopUrl: existing.desktopUrl,

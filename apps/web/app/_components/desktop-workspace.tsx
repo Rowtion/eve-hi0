@@ -288,6 +288,10 @@ export function DesktopWorkspace({
 
   const desktopReady = desktop?.status === "ready" && Boolean(desktop.desktopUrl);
 
+  const handleDesktopExpiresAtChange = useCallback((expiresAt: number) => {
+    setDesktop((prev) => (prev ? { ...prev, expiresAt } : prev));
+  }, []);
+
   const handleToggleLocale = useCallback(() => {
     const next: Locale = locale === "zh" ? "en" : "zh";
     setLocale(next);
@@ -410,7 +414,7 @@ export function DesktopWorkspace({
                       title={m.workspace.extendTooltip}
                       type="button"
                     >
-                      {extending ? "…" : "+5m"}
+                      {extending ? "…" : "+10m"}
                     </button>
                   </>
                 ) : null}
@@ -507,8 +511,10 @@ export function DesktopWorkspace({
           >
             <AgentChat
               desktopBooting={booting}
+              desktopExpiresAt={desktop?.expiresAt}
               desktopReady={desktopReady}
               onActiveSessionChange={setHasActiveSession}
+              onDesktopExpiresAtChange={handleDesktopExpiresAtChange}
               onEnsureDesktop={() => startDesktop(false)}
               sessionId={sessionId}
               sessionless={sessionless}
