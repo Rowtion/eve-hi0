@@ -243,7 +243,7 @@ const EN_MESSAGES: Messages = {
         label: "Photo Retouching",
         icon: "gimp",
         prompt:
-          "Retouch the wildlife photo in the workspace—recover the shadow details on the bird, balance the water light and colors, and export a clean final shot.",
+          "Retouch the wildlife photo in the workspace so it really pops and looks magazine-worthy.",
       },
       {
         id: "office-report",
@@ -401,8 +401,7 @@ const ZH_MESSAGES: Messages = {
         id: "gimp-edit",
         label: "专业修图",
         icon: "gimp",
-        prompt:
-          "帮我把工作区里那张实拍水鸟照片精修一下，拉回暗部羽毛细节、优化水面光影和色彩层次，导出最终成片。",
+        prompt: "把工作区里的水鸟照片精修一下，让成片更有大片质感。",
       },
       {
         id: "office-report",
