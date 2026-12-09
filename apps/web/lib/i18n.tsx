@@ -27,7 +27,7 @@ export interface StarterTaskCopy {
   readonly id: string;
   readonly label: string;
   readonly prompt: string;
-  readonly icon: "code" | "globe" | "draw" | "office";
+  readonly icon: "code" | "globe" | "draw" | "diagram" | "office";
 }
 
 export interface Messages {
@@ -239,6 +239,13 @@ const EN_MESSAGES: Messages = {
           "Open the drawing canvas and start a fun scene or character sketch—leave open space for me to jump in and add my part, then hand control over and let's wrap it up together.",
       },
       {
+        id: "excalidraw-arch",
+        label: "Excalidraw Architecture Diagram",
+        icon: "diagram",
+        prompt:
+          "Open Excalidraw and sketch a clean architecture diagram showing how an AI agent controls a live cloud desktop—draw color-coded blocks, labels, and connecting arrows, then export the finished diagram.",
+      },
+      {
         id: "office-report",
         label: "Office Financial Report",
         icon: "office",
@@ -389,6 +396,13 @@ const ZH_MESSAGES: Messages = {
         icon: "draw",
         prompt:
           "打开画板起一个有趣的场景或角色草图，留出空间让我接手画上我的创意，最后再由你一起润色收尾。",
+      },
+      {
+        id: "excalidraw-arch",
+        label: "Excalidraw 架构图绘制",
+        icon: "diagram",
+        prompt:
+          "打开 Excalidraw 画一张清晰的架构图，展示 AI Agent 如何操控云端实时桌面，画好带颜色区分的模块、标注文字和连线箭头，并导出成品图。",
       },
       {
         id: "office-report",
