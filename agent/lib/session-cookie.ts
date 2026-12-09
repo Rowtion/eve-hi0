@@ -80,10 +80,7 @@ export function parseCookieHeader(cookieHeader: string | null | undefined): Reco
 
 export function isPasswordProtectionRequired(): boolean {
   const configuredPassword = process.env.EVE_CHAT_PASSWORD?.trim();
-  if (configuredPassword && configuredPassword.length > 0) return true;
-  if (process.env.EVE_ALLOW_OPEN_ACCESS === "1") return false;
-  if (process.env.EVE_DEV === "1" || process.env.NODE_ENV !== "production") return false;
-  return true;
+  return Boolean(configuredPassword && configuredPassword.length > 0);
 }
 
 export function isPasswordConfigured(): boolean {

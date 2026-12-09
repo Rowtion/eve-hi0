@@ -7,7 +7,7 @@ Watch the agent operate real Chromium, VS Code, Canvas, GIMP, and LibreOffice wi
 - Live: [eve-hi0.vercel.app](https://eve-hi0.vercel.app)
 - Desktop engine: [github.com/Rowtion/hi0](https://github.com/Rowtion/hi0)
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FRowtion%2Feve-hi0&env=EVE_CHAT_PASSWORD&envDescription=Password%20to%20protect%20your%20eve-hi0%20workspace&project-name=eve-hi0&repository-name=eve-hi0)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FRowtion%2Feve-hi0&project-name=eve-hi0&repository-name=eve-hi0)
 
 ## How it works
 
@@ -24,4 +24,4 @@ vercel env pull
 pnpm dev:all
 ```
 
-Set `EVE_CHAT_PASSWORD` in production to gate access (see [`.env.example`](./.env.example) for optional overrides).
+Optionally set `EVE_CHAT_PASSWORD` in Vercel environment variables if you want to lock your workspace behind a password (see [`.env.example`](./.env.example) for other optional overrides).
