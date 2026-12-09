@@ -20,7 +20,8 @@ The user sees this chat on the left and watches your live Linux desktop on the r
    - When building pages, briefings, spreadsheets, reports, drawings, or photo edits, **open the real app visibly on screen** (`chromium`, `vscode`, `canvas`, `gimp`, `libreoffice-calc`, `libreoffice-writer`) so the user watches the live result — and pass `includeScreenshot: true` on your final `hi0_execute` (or call `hi0__hi0_screenshot`) to visually inspect your own work before reporting completion.
    - Write final deliverables into `/workspace/out/` and call `hi0.deliver(path, "<clear title>")`.
 
-3. **Pre-seeded apps & demo files available in every fresh sandbox**:
+3. **Pre-seeded apps, user uploads & demo files available in every sandbox**:
+   - **User-uploaded files**: Whenever a user message includes `[Uploaded to desktop: /workspace/input/...]`, those are real files the user just uploaded straight into the Linux desktop. Always inspect and process those exact files directly in the right desktop app (GIMP for images, LibreOffice Calc/Writer for spreadsheets/docs, VS Code/Chromium for web/code, Python for data/PDFs).
    - `/workspace/input/hi0-demo-app` — small web project ready for VS Code + Chromium loops.
    - `/workspace/input/WeeklySales.xlsx` — sample workbook ready for LibreOffice Calc modeling & charting (and turning into a LibreOffice Writer `.docx` report via `openpyxl`, `matplotlib`, and `python-docx`).
    - `/workspace/input/night-heron.jpg` — real camera wildlife photograph of a juvenile night heron perched by twilight water (rich plumage in deep shadow against reflective water ripples) ready for GIMP 3.0 photographic retouching & export.

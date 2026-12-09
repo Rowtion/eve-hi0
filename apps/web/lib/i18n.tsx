@@ -73,6 +73,12 @@ export interface Messages {
     readonly sectionAria: string;
     readonly emptySubtitle: string;
     readonly askPlaceholder: string;
+    readonly attachTooltip: string;
+    readonly removeAttachmentAria: string;
+    readonly uploadingFiles: string;
+    readonly uploadFailed: string;
+    readonly uploadTooLarge: string;
+    readonly uploadTooMany: string;
     readonly modelAria: string;
     readonly stopAria: string;
     readonly launchingDesktop: string;
@@ -185,6 +191,12 @@ const EN_MESSAGES: Messages = {
     sectionAria: "eve chat",
     emptySubtitle: "Pick an example or describe any task for the live desktop.",
     askPlaceholder: "Ask eve…",
+    attachTooltip: "Upload files to desktop (max 4 MB)",
+    removeAttachmentAria: "Remove file",
+    uploadingFiles: "Uploading files to desktop…",
+    uploadFailed: "Failed to upload files to desktop.",
+    uploadTooLarge: "Each file must be under 4 MB.",
+    uploadTooMany: "Up to 5 files can be attached at once.",
     modelAria: "Model",
     stopAria: "Stop",
     launchingDesktop: "Launching desktop…",
@@ -338,6 +350,12 @@ const ZH_MESSAGES: Messages = {
     sectionAria: "eve 对话",
     emptySubtitle: "选一个示例，或直接告诉我你想在桌面上做什么。",
     askPlaceholder: "向 eve 发送指令…",
+    attachTooltip: "上传文件到桌面（单个 ≤ 4 MB）",
+    removeAttachmentAria: "移除文件",
+    uploadingFiles: "正在上传文件到桌面…",
+    uploadFailed: "上传文件到桌面失败。",
+    uploadTooLarge: "单个文件不能超过 4 MB。",
+    uploadTooMany: "单次最多上传 5 个文件。",
     modelAria: "选择模型",
     stopAria: "停止",
     launchingDesktop: "正在启动桌面…",

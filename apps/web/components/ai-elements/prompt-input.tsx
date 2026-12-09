@@ -25,29 +25,18 @@ import {
   useState,
 } from "react";
 
-const convertBlobUrlToDataUrl = async (url: string): Promise<string | null> => {
-  try {
-    const response = await fetch(url);
-    const blob = await response.blob();
-    // oxlint-disable-next-line eslint-plugin-promise(avoid-new)
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      // oxlint-disable-next-line eslint-plugin-unicorn(prefer-add-event-listener)
-      reader.onloadend = () => resolve(reader.result as string);
-      // oxlint-disable-next-line eslint-plugin-unicorn(prefer-add-event-listener)
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(blob);
-    });
-  } catch {
-    return null;
-  }
-};
+export interface AttachedFileItem extends FileUIPart {
+  readonly id: string;
+  readonly size: number;
+  readonly file: File;
+}
 
 interface AttachmentsContext {
-  files: (FileUIPart & { id: string })[];
+  files: AttachedFileItem[];
   add: (files: File[] | FileList) => void;
   remove: (id: string) => void;
   clear: () => void;
+  openFileDialog: () => void;
 }
 
 const LocalAttachmentsContext = createContext<AttachmentsContext | null>(null);
@@ -63,6 +52,7 @@ export const usePromptInputAttachments = () => {
 export interface PromptInputMessage {
   text: string;
   files: FileUIPart[];
+  rawFiles: File[];
 }
 
 type PromptInputProps = Omit<HTMLAttributes<HTMLFormElement>, "onSubmit" | "onError"> & {
@@ -89,12 +79,18 @@ export const PromptInput = ({
   ...props
 }: PromptInputProps) => {
   const formRef = useRef<HTMLFormElement | null>(null);
-  const [files, setFiles] = useState<(FileUIPart & { id: string })[]>([]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [files, setFiles] = useState<AttachedFileItem[]>([]);
+  const [draggingFile, setDraggingFile] = useState(false);
   const filesRef = useRef(files);
 
   useEffect(() => {
     filesRef.current = files;
   }, [files]);
+
+  const openFileDialog = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
 
   const matchesAccept = useCallback(
     (file: File) => {
@@ -135,7 +131,9 @@ export const PromptInput = ({
           ...capped.map((file) => ({
             filename: file.name,
             id: nanoid(),
-            mediaType: file.type,
+            mediaType: file.type || "application/octet-stream",
+            size: file.size,
+            file,
             type: "file" as const,
             url: URL.createObjectURL(file),
           })),
@@ -170,17 +168,28 @@ export const PromptInput = ({
     const form = formRef.current;
     if (!form) return;
     const onDragOver = (event: DragEvent) => {
-      if (event.dataTransfer?.types?.includes("Files")) event.preventDefault();
+      if (event.dataTransfer?.types?.includes("Files")) {
+        event.preventDefault();
+        setDraggingFile(true);
+      }
+    };
+    const onDragLeave = (event: DragEvent) => {
+      if (!form.contains(event.relatedTarget as Node | null)) {
+        setDraggingFile(false);
+      }
     };
     const onDrop = (event: DragEvent) => {
+      setDraggingFile(false);
       if (event.dataTransfer?.types?.includes("Files")) event.preventDefault();
       if (event.dataTransfer?.files && event.dataTransfer.files.length > 0)
         add(event.dataTransfer.files);
     };
     form.addEventListener("dragover", onDragOver);
+    form.addEventListener("dragleave", onDragLeave);
     form.addEventListener("drop", onDrop);
     return () => {
       form.removeEventListener("dragover", onDragOver);
+      form.removeEventListener("dragleave", onDragLeave);
       form.removeEventListener("drop", onDrop);
     };
   }, [add]);
@@ -203,32 +212,40 @@ export const PromptInput = ({
     [add],
   );
 
-  const attachments = useMemo(() => ({ add, clear, files, remove }), [add, clear, files, remove]);
+  const attachments = useMemo(
+    () => ({ add, clear, files, openFileDialog, remove }),
+    [add, clear, files, openFileDialog, remove],
+  );
 
   const handleSubmit: FormEventHandler<HTMLFormElement> = useCallback(
     async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
       const text = (new FormData(form).get("message") as string) || "";
-      // Capture and reset before conversion so text typed while it runs isn't lost.
-      form.reset();
+      const currentFiles = filesRef.current;
+      if (text.trim().length === 0 && currentFiles.length === 0) return;
+
+      const rawFiles = currentFiles.map((item) => item.file);
+      const fileParts: FileUIPart[] = currentFiles.map(({ filename, mediaType, type, url }) => ({
+        filename,
+        mediaType,
+        type,
+        url,
+      }));
+      if (rawFiles.length === 0) {
+        form.reset();
+      }
       try {
-        const convertedFiles: FileUIPart[] = await Promise.all(
-          files.map(async ({ id: _id, ...item }) => {
-            if (item.url?.startsWith("blob:")) {
-              const dataUrl = await convertBlobUrlToDataUrl(item.url);
-              return { ...item, url: dataUrl ?? item.url };
-            }
-            return item;
-          }),
-        );
-        await onSubmit({ files: convertedFiles, text }, event);
+        await onSubmit({ files: fileParts, rawFiles, text }, event);
+        if (rawFiles.length > 0) {
+          form.reset();
+        }
         clear();
       } catch {
-        // Keep attachments available for a retry.
+        // Keep attachments and text available for retry if upload/submission fails.
       }
     },
-    [files, onSubmit, clear],
+    [onSubmit, clear],
   );
 
   return (
@@ -239,6 +256,7 @@ export const PromptInput = ({
         className="hidden"
         multiple={multiple}
         onChange={handleChange}
+        ref={fileInputRef}
         title="Upload files"
         type="file"
       />
@@ -246,6 +264,7 @@ export const PromptInput = ({
         <InputGroup
           className={cn(
             "flex-col items-stretch overflow-hidden rounded-2xl border-border bg-card shadow-none transition-colors",
+            draggingFile && "border-foreground/30! ring-2! ring-ring/25!",
             "focus-within:border-foreground/25! has-[[data-slot=input-group-control]:focus-visible]:border-foreground/25! has-[[data-slot=input-group-control]:focus-visible]:ring-2! has-[[data-slot=input-group-control]:focus-visible]:ring-ring/20!",
             className,
           )}

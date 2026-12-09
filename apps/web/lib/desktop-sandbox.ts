@@ -421,3 +421,112 @@ export async function extendDesktopSandbox(
   await sandbox.extendTimeout(extraMs);
   return sandbox.expiresAt?.getTime() ?? Date.now() + extraMs;
 }
+
+export interface UploadedDesktopFile {
+  readonly name: string;
+  readonly path: string;
+  readonly size: number;
+  readonly mediaType: string;
+}
+
+function sanitizeUploadFilename(rawName: string, usedNames: Set<string>): string {
+  const base = rawName.split(/[\\/]/).pop()?.trim() || "upload.bin";
+  const cleaned = base
+    .replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "_")
+    .replace(/^\.+/, "")
+    .slice(0, 110);
+  const safeBase = cleaned || "upload.bin";
+  if (!usedNames.has(safeBase)) {
+    usedNames.add(safeBase);
+    return safeBase;
+  }
+  const dot = safeBase.lastIndexOf(".");
+  const stem = dot > 0 ? safeBase.slice(0, dot) : safeBase;
+  const ext = dot > 0 ? safeBase.slice(dot) : "";
+  for (let idx = 2; idx < 100; idx++) {
+    const candidate = `${stem}-${idx}${ext}`;
+    if (!usedNames.has(candidate)) {
+      usedNames.add(candidate);
+      return candidate;
+    }
+  }
+  const fallback = `${stem}-${Date.now()}${ext}`;
+  usedNames.add(fallback);
+  return fallback;
+}
+
+export async function uploadFilesToDesktop(
+  target:
+    | { readonly mode: "vercel-sandbox"; readonly sandboxName: string }
+    | { readonly mode: "external"; readonly desktopUrl: string },
+  incoming: readonly {
+    readonly name: string;
+    readonly mediaType: string;
+    readonly content: Buffer;
+  }[],
+): Promise<UploadedDesktopFile[]> {
+  const usedNames = new Set<string>();
+  const prepared = incoming.map((item) => {
+    const safeName = sanitizeUploadFilename(item.name, usedNames);
+    return {
+      name: safeName,
+      path: `/workspace/input/${safeName}`,
+      mediaType: item.mediaType || "application/octet-stream",
+      content: item.content,
+    };
+  });
+
+  if (target.mode === "external") {
+    const uploaded: UploadedDesktopFile[] = [];
+    for (const file of prepared) {
+      const res = await fetch(`${target.desktopUrl.replace(/\/+$/, "")}/api/agent/upload`, {
+        method: "POST",
+        headers: {
+          "Content-Type": file.mediaType,
+          "x-file-name": encodeURIComponent(file.name),
+        },
+        body: new Uint8Array(file.content),
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!res.ok) {
+        throw new Error(`Upload to external Hi0 Hub failed (${res.status}).`);
+      }
+      const data = (await res.json().catch(() => null)) as {
+        attachment?: { name?: string; workspacePath?: string; size?: number };
+      } | null;
+      uploaded.push({
+        name: data?.attachment?.name || file.name,
+        path: data?.attachment?.workspacePath || file.path,
+        size: data?.attachment?.size ?? file.content.byteLength,
+        mediaType: file.mediaType,
+      });
+    }
+    return uploaded;
+  }
+
+  const sandbox = await Sandbox.get({ name: target.sandboxName });
+  await sandbox.writeFiles(
+    prepared.map((file) => ({
+      path: file.path,
+      content: file.content,
+    })),
+  );
+  // Ensure guiuser (GIMP / LibreOffice / VS Code / Chromium) can read & edit uploaded files.
+  await sandbox
+    .runCommand({
+      cmd: "sh",
+      args: [
+        "-c",
+        `chown guiuser:hi0ws ${prepared.map((f) => `'${f.path.replace(/'/g, `'\\''`)}'`).join(" ")} && chmod 0664 ${prepared.map((f) => `'${f.path.replace(/'/g, `'\\''`)}'`).join(" ")}`,
+      ],
+      sudo: true,
+    })
+    .catch(() => undefined);
+
+  return prepared.map((file) => ({
+    name: file.name,
+    path: file.path,
+    size: file.content.byteLength,
+    mediaType: file.mediaType,
+  }));
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { SessionNotActiveError, type MessagePart } from "eve/client";
+import { SessionNotActiveError } from "eve/client";
 import {
   activeTurn,
   activity,
@@ -16,11 +16,14 @@ import {
   ArrowUpRightIcon,
   BrainIcon,
   Code2Icon,
+  FileIcon,
   FileSpreadsheetIcon,
   GlobeIcon,
+  PaperclipIcon,
   PencilIcon,
   SquareIcon,
   WandSparklesIcon,
+  XIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { WEB_CHAT_AGENT } from "@/app/eve-agent";
@@ -76,10 +79,11 @@ export function AgentChat({
   readonly onEnsureDesktop: () => Promise<boolean>;
   readonly onActiveSessionChange?: (active: boolean) => void;
 }) {
-  const { m } = useI18n();
+  const { locale, m } = useI18n();
   const [cancellationError, setCancellationError] = useState<string>();
   const [hasInputText, setHasInputText] = useState(false);
   const [startingDesktopForTurn, setStartingDesktopForTurn] = useState(false);
+  const [uploadingFilesForTurn, setUploadingFilesForTurn] = useState(false);
   const [modelId, setModelId] = useState<string>(DEFAULT_MODEL_ID);
   const hasSubmittedMessage = useRef(false);
   const modelSaveRef = useRef<Promise<void> | null>(null);
@@ -179,7 +183,8 @@ export function AgentChat({
         : m.chat.modelUnavailable
       : failed?.message;
   const errorMessage = cancellationError ?? agent.error?.message ?? turnFailure;
-  const hasConversationContent = !isEmpty || errorMessage !== undefined;
+  const hasConversationContent =
+    !isEmpty || errorMessage !== undefined || startingDesktopForTurn || uploadingFilesForTurn;
   const showConversationLayout = isResuming || hasConversationContent;
   const activeSessionId = sessionId ?? agent.session?.sessionId;
   const sessionEnded =
@@ -211,8 +216,15 @@ export function AgentChat({
     });
   };
 
-  const sendTextToAgent = async (text: string, files: PromptInputMessage["files"] = []) => {
-    if ((text.length === 0 && files.length === 0) || isResuming || startingDesktopForTurn) return;
+  const sendTextToAgent = async (text: string, rawFiles: readonly File[] = []) => {
+    if (
+      (text.length === 0 && rawFiles.length === 0) ||
+      isResuming ||
+      startingDesktopForTurn ||
+      uploadingFilesForTurn
+    ) {
+      return;
+    }
 
     setCancellationError(undefined);
     if (modelSaveRef.current) {
@@ -224,7 +236,37 @@ export function AgentChat({
       setStartingDesktopForTurn(false);
       if (!ok) {
         setCancellationError(m.chat.couldNotLaunchDesktop);
-        return;
+        throw new Error(m.chat.couldNotLaunchDesktop);
+      }
+    }
+
+    let uploadedPaths: string[] = [];
+    let uploadedNames: string[] = [];
+    if (rawFiles.length > 0) {
+      setUploadingFilesForTurn(true);
+      try {
+        const formData = new FormData();
+        for (const file of rawFiles) {
+          formData.append("files", file, file.name);
+        }
+        const res = await fetch("/api/desktop/upload", {
+          method: "POST",
+          body: formData,
+        });
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+          files?: Array<{ name: string; path: string }>;
+        } | null;
+        if (!res.ok || !data?.ok || !Array.isArray(data.files) || data.files.length === 0) {
+          const errMsg = data?.error || m.chat.uploadFailed;
+          setCancellationError(errMsg);
+          throw new Error(errMsg);
+        }
+        uploadedPaths = data.files.map((item) => item.path);
+        uploadedNames = data.files.map((item) => item.name);
+      } finally {
+        setUploadingFilesForTurn(false);
       }
     }
 
@@ -233,32 +275,27 @@ export function AgentChat({
     if (agent.session !== undefined) replaceSessionRoute(agent.session.sessionId);
     const options = turnOpen ? { turnPolicy: "steer" as const } : undefined;
 
-    if (files.length === 0) {
+    if (uploadedPaths.length === 0) {
       await agent.send(text, options);
       return;
     }
 
-    const parts: MessagePart[] = [];
-    if (text.length > 0) {
-      parts.push({ text, type: "text" });
-    }
-    for (const file of files) {
-      parts.push({
-        data: file.url,
-        filename: file.filename,
-        mediaType: file.mediaType,
-        type: "file",
-      });
-    }
+    const pathList = uploadedPaths.join(", ");
+    const composedPrompt =
+      text.length > 0
+        ? `${text}\n\n[Uploaded to desktop: ${pathList}]`
+        : locale === "zh"
+          ? `我上传了 ${uploadedNames.join("、")}（[Uploaded to desktop: ${pathList}]），请查看并在桌面上打开或帮我处理。`
+          : `I uploaded ${uploadedNames.join(", ")} ([Uploaded to desktop: ${pathList}]). Please inspect and open it on the desktop.`;
 
-    await agent.send(parts, options);
+    await agent.send(composedPrompt, options);
   };
 
   const handleSubmit = async (message: PromptInputMessage) => {
-    await sendTextToAgent(message.text.trim(), message.files);
+    await sendTextToAgent(message.text.trim(), message.rawFiles);
   };
 
-  const composerDisabled = isResuming || startingDesktopForTurn;
+  const composerDisabled = isResuming || startingDesktopForTurn || uploadingFilesForTurn;
   const selectedModel = resolveModelOption(modelId);
 
   return (
@@ -300,7 +337,7 @@ export function AgentChat({
                 />
               ),
             )}
-            {startingDesktopForTurn ? (
+            {startingDesktopForTurn || uploadingFilesForTurn ? (
               <Message aria-live="polite" from="assistant">
                 <MessageContent>
                   <Trace>
@@ -308,7 +345,9 @@ export function AgentChat({
                       <TraceIcon>
                         <BrainIcon />
                       </TraceIcon>
-                      <TraceTitle>{m.chat.launchingDesktop}</TraceTitle>
+                      <TraceTitle>
+                        {uploadingFilesForTurn ? m.chat.uploadingFiles : m.chat.launchingDesktop}
+                      </TraceTitle>
                     </TraceLine>
                   </Trace>
                 </MessageContent>
@@ -358,40 +397,61 @@ export function AgentChat({
       )}
 
       <div className="shrink-0 bg-background px-3.5 pt-1.5 pb-3.5">
-        <PromptInput onSubmit={handleSubmit}>
+        <PromptInput
+          maxFileSize={4 * 1024 * 1024}
+          maxFiles={5}
+          multiple
+          onError={(err) => {
+            setCancellationError(
+              err.code === "max_file_size"
+                ? m.chat.uploadTooLarge
+                : err.code === "max_files"
+                  ? m.chat.uploadTooMany
+                  : err.message,
+            );
+          }}
+          onSubmit={handleSubmit}
+        >
+          <ComposerAttachments disabled={composerDisabled} removeAria={m.chat.removeAttachmentAria} />
           <PromptInputTextarea
             disabled={composerDisabled}
             onChange={(event) => setHasInputText(event.currentTarget.value.trim().length > 0)}
             placeholder={m.chat.askPlaceholder}
           />
           <div className="flex items-center justify-between gap-2 px-2 pt-0.5 pb-2">
-            <Select disabled={composerDisabled} onValueChange={handleModelChange} value={selectedModel.id}>
-              <SelectTrigger
-                aria-label={m.chat.modelAria}
-                className="h-7! gap-1 rounded-lg border-0 bg-transparent px-2 font-medium text-[0.75rem] text-muted-foreground shadow-none hover:bg-accent/70 hover:text-foreground focus-visible:ring-1 dark:bg-transparent dark:hover:bg-accent/70 [&_svg]:size-3! [&_svg]:opacity-55"
-                size="sm"
-              >
-                <span className="truncate">{selectedModel.label}</span>
-              </SelectTrigger>
-              <SelectContent
-                align="start"
-                className="w-56 rounded-xl border-border bg-popover/95 p-1 shadow-lg backdrop-blur-md"
-                position="popper"
-                side="top"
-                sideOffset={8}
-              >
-                {AVAILABLE_MODELS.map((option) => (
-                  <SelectItem
-                    className="rounded-lg py-1.5 pr-8 pl-2.5 text-[0.75rem] [&>span:last-child]:w-full [&>span:last-child]:justify-between"
-                    key={option.id}
-                    value={option.id}
-                  >
-                    <span className="font-medium text-foreground">{option.label}</span>
-                    <span className="text-[0.6875rem] text-muted-foreground">{option.provider}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex min-w-0 items-center gap-0.5">
+              <ComposerAttachButton
+                disabled={composerDisabled}
+                label={m.chat.attachTooltip}
+              />
+              <Select disabled={composerDisabled} onValueChange={handleModelChange} value={selectedModel.id}>
+                <SelectTrigger
+                  aria-label={m.chat.modelAria}
+                  className="h-7! gap-1 rounded-lg border-0 bg-transparent px-2 font-medium text-[0.75rem] text-muted-foreground shadow-none hover:bg-accent/70 hover:text-foreground focus-visible:ring-1 dark:bg-transparent dark:hover:bg-accent/70 [&_svg]:size-3! [&_svg]:opacity-55"
+                  size="sm"
+                >
+                  <span className="truncate">{selectedModel.label}</span>
+                </SelectTrigger>
+                <SelectContent
+                  align="start"
+                  className="w-56 rounded-xl border-border bg-popover/95 p-1 shadow-lg backdrop-blur-md"
+                  position="popper"
+                  side="top"
+                  sideOffset={8}
+                >
+                  {AVAILABLE_MODELS.map((option) => (
+                    <SelectItem
+                      className="rounded-lg py-1.5 pr-8 pl-2.5 text-[0.75rem] [&>span:last-child]:w-full [&>span:last-child]:justify-between"
+                      key={option.id}
+                      value={option.id}
+                    >
+                      <span className="font-medium text-foreground">{option.label}</span>
+                      <span className="text-[0.6875rem] text-muted-foreground">{option.provider}</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
             <ComposerAction
               canCancel={turnOpen}
@@ -404,6 +464,75 @@ export function AgentChat({
         </PromptInput>
       </div>
     </section>
+  );
+}
+
+function ComposerAttachButton({
+  disabled,
+  label,
+}: {
+  readonly disabled: boolean;
+  readonly label: string;
+}) {
+  const { openFileDialog } = usePromptInputAttachments();
+  return (
+    <button
+      aria-label={label}
+      className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground disabled:pointer-events-none disabled:opacity-45"
+      disabled={disabled}
+      onClick={openFileDialog}
+      title={label}
+      type="button"
+    >
+      <PaperclipIcon className="size-3.5" strokeWidth={1.75} />
+    </button>
+  );
+}
+
+function ComposerAttachments({
+  disabled,
+  removeAria,
+}: {
+  readonly disabled: boolean;
+  readonly removeAria: string;
+}) {
+  const { files, remove } = usePromptInputAttachments();
+  if (files.length === 0) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 px-3 pt-2.5">
+      {files.map((item) => {
+        const isImage = item.mediaType.startsWith("image/") && Boolean(item.url);
+        return (
+          <div
+            className="inline-flex h-7 max-w-[188px] items-center gap-1.5 rounded-lg border border-border/80 bg-muted/60 pr-1 pl-1.5 text-[0.75rem]"
+            key={item.id}
+          >
+            {isImage ? (
+              <img
+                alt={item.filename || "attachment"}
+                className="size-4.5 shrink-0 rounded object-cover"
+                src={item.url}
+              />
+            ) : (
+              <FileIcon className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+            )}
+            <span className="min-w-0 truncate text-foreground/90">
+              {item.filename || "file"}
+            </span>
+            <button
+              aria-label={removeAria}
+              className="inline-flex size-4.5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+              disabled={disabled}
+              onClick={() => remove(item.id)}
+              type="button"
+            >
+              <XIcon className="size-3" strokeWidth={1.75} />
+            </button>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
