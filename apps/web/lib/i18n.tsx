@@ -27,7 +27,7 @@ export interface StarterTaskCopy {
   readonly id: string;
   readonly label: string;
   readonly prompt: string;
-  readonly icon: "code" | "globe" | "draw" | "gimp" | "office";
+  readonly icon: "code" | "globe" | "draw" | "office";
 }
 
 export interface Messages {
@@ -239,13 +239,6 @@ const EN_MESSAGES: Messages = {
           "Open the drawing canvas and start a fun scene or character sketch—leave open space for me to jump in and add my part, then hand control over and let's wrap it up together.",
       },
       {
-        id: "gimp-edit",
-        label: "Photo Retouching",
-        icon: "gimp",
-        prompt:
-          "Retouch the wildlife photo in the workspace so it really pops and looks magazine-worthy.",
-      },
-      {
         id: "office-report",
         label: "Office Financial Report",
         icon: "office",
@@ -396,12 +389,6 @@ const ZH_MESSAGES: Messages = {
         icon: "draw",
         prompt:
           "打开画板起一个有趣的场景或角色草图，留出空间让我接手画上我的创意，最后再由你一起润色收尾。",
-      },
-      {
-        id: "gimp-edit",
-        label: "专业修图",
-        icon: "gimp",
-        prompt: "把工作区里的水鸟照片精修一下，让成片更有大片质感。",
       },
       {
         id: "office-report",

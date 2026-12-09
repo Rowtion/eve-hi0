@@ -22,7 +22,6 @@ import {
   PaperclipIcon,
   PencilIcon,
   SquareIcon,
-  WandSparklesIcon,
   XIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -58,8 +57,6 @@ function StarterIcon({ kind }: { readonly kind: StarterTaskCopy["icon"] }) {
       return <GlobeIcon className={cls} strokeWidth={1.75} />;
     case "draw":
       return <PencilIcon className={cls} strokeWidth={1.75} />;
-    case "gimp":
-      return <WandSparklesIcon className={cls} strokeWidth={1.75} />;
     case "office":
       return <FileSpreadsheetIcon className={cls} strokeWidth={1.75} />;
   }
