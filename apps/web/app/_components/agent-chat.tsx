@@ -70,6 +70,7 @@ export function AgentChat({
   desktopReady,
   desktopBooting,
   desktopExpiresAt,
+  handbackSignal = 0,
   onEnsureDesktop,
   onDesktopExpiresAtChange,
   onActiveSessionChange,
@@ -79,6 +80,7 @@ export function AgentChat({
   readonly desktopReady: boolean;
   readonly desktopBooting: boolean;
   readonly desktopExpiresAt?: number;
+  readonly handbackSignal?: number;
   readonly onEnsureDesktop: () => Promise<boolean>;
   readonly onDesktopExpiresAtChange?: (expiresAt: number) => void;
   readonly onActiveSessionChange?: (active: boolean) => void;
@@ -220,6 +222,19 @@ export function AgentChat({
     }
   }, [desktopReady, isBusy, now.kind, onDesktopExpiresAtChange]);
 
+  const lastHandbackSignalRef = useRef(handbackSignal);
+  const sendTextRef = useRef<(text: string) => Promise<void>>(async () => undefined);
+  useEffect(() => {
+    if (handbackSignal <= lastHandbackSignalRef.current) return;
+    lastHandbackSignalRef.current = handbackSignal;
+    if (isBusy || isResuming || turnOpen || isEmpty) return;
+    const continuation =
+      locale === "zh"
+        ? "我在桌面上操作完成并已交回控制权，请查看当前画面并继续完成！"
+        : "I'm done on the desktop and handed control back—take a look and wrap up!";
+    void sendTextRef.current(continuation);
+  }, [handbackSignal, isBusy, isEmpty, isResuming, locale, turnOpen]);
+
   const requestCancellation = () => {
     setCancellationError(undefined);
     void agent.cancel().catch((error: unknown) => {
@@ -311,6 +326,7 @@ export function AgentChat({
 
     await agent.send(composedPrompt, options);
   };
+  sendTextRef.current = (text: string) => sendTextToAgent(text);
 
   const handleSubmit = async (message: PromptInputMessage) => {
     await sendTextToAgent(message.text.trim(), message.rawFiles);

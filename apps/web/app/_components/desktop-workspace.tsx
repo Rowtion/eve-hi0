@@ -110,6 +110,7 @@ export function DesktopWorkspace({
   const [activeSessionId, setActiveSessionId] = useState<string | undefined>(sessionId);
   const [chatResetKey, setChatResetKey] = useState(0);
   const [hasActiveSession, setHasActiveSession] = useState(Boolean(sessionId));
+  const [handbackSignal, setHandbackSignal] = useState(0);
   const startInFlightRef = useRef<Promise<boolean> | null>(null);
 
   const handleNewChat = useCallback(() => {
@@ -181,6 +182,28 @@ export function DesktopWorkspace({
     }, 20_000);
     return () => window.clearInterval(interval);
   }, [auth?.authenticated, desktop?.status, fetchDesktopStatus]);
+
+  // Wake up eve automatically when the user clicks the top ✓ handback button inside the embedded Hi0 desktop.
+  useEffect(() => {
+    const expectedOrigin = (() => {
+      if (!desktop?.desktopUrl) return null;
+      try {
+        return new URL(desktop.desktopUrl).origin;
+      } catch {
+        return null;
+      }
+    })();
+    if (!expectedOrigin) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== expectedOrigin) return;
+      const payload = event.data as { type?: string; mode?: string } | null;
+      if (payload?.type === "hi0:handoff-resumed" && payload.mode === "external_ready") {
+        setHandbackSignal((n) => n + 1);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [desktop?.desktopUrl]);
 
   // Countdown tick while a timed sandbox is live.
   useEffect(() => {
@@ -528,6 +551,7 @@ export function DesktopWorkspace({
               desktopBooting={booting}
               desktopExpiresAt={desktop?.expiresAt}
               desktopReady={desktopReady}
+              handbackSignal={handbackSignal}
               key={chatResetKey}
               onActiveSessionChange={setHasActiveSession}
               onDesktopExpiresAtChange={handleDesktopExpiresAtChange}
