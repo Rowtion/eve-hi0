@@ -504,7 +504,7 @@ export function DesktopWorkspace({
       {/* Main split workspace */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Left Pane: eve Chat */}
-        <div className="flex min-h-0 shrink-0 flex-col bg-background">
+        <div className="flex min-h-0 shrink-0 flex-col overflow-hidden bg-background">
           <div
             className="h-full w-[340px] lg:w-[var(--left-pane-width)]"
             style={{ ["--left-pane-width" as string]: `${leftWidth}px` }}
