@@ -236,7 +236,7 @@ const EN_MESSAGES: Messages = {
         label: "Co-draw with eve",
         icon: "draw",
         prompt:
-          "Open the drawing canvas and freely sketch half of something fun, then hand control to me so I can draw the other half and let you wrap it up.",
+          "Open the drawing canvas and start a fun scene or character sketch—leave open space for me to jump in and add my part, then hand control over and let's wrap it up together.",
       },
       {
         id: "gimp-edit",
@@ -395,7 +395,7 @@ const ZH_MESSAGES: Messages = {
         label: "接力绘画",
         icon: "draw",
         prompt:
-          "打开画板自由画一个有趣图案的一半，然后把控制权交给我来补全另一半，最后再由你润色收尾。",
+          "打开画板起一个有趣的场景或角色草图，留出空间让我接手画上我的创意，最后再由你一起润色收尾。",
       },
       {
         id: "gimp-edit",
