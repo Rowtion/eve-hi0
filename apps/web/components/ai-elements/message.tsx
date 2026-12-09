@@ -34,8 +34,8 @@ export type MessageContentProps = HTMLAttributes<HTMLDivElement>;
 export const MessageContent = ({ children, className, ...props }: MessageContentProps) => (
   <div
     className={cn(
-      "flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-[13.5px] leading-relaxed",
-      "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:border group-[.is-user]:border-border group-[.is-user]:bg-secondary group-[.is-user]:px-3.5 group-[.is-user]:py-2 group-[.is-user]:text-secondary-foreground",
+      "flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-[0.875rem] leading-[1.6]",
+      "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:border group-[.is-user]:border-border/75 group-[.is-user]:bg-secondary/85 group-[.is-user]:px-3.5 group-[.is-user]:py-2 group-[.is-user]:text-[0.84375rem] group-[.is-user]:leading-[1.55] group-[.is-user]:text-secondary-foreground",
       "group-[.is-user]:[&_[data-streamdown=link]]:text-current group-[.is-user]:[&_[data-streamdown=link]]:underline",
       "group-[.is-assistant]:w-full group-[.is-assistant]:text-foreground",
       "group-data-[optimistic=true]:opacity-70",

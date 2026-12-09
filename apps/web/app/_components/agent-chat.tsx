@@ -50,15 +50,15 @@ function StarterIcon({ kind }: { readonly kind: StarterTaskCopy["icon"] }) {
   const cls = "size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground";
   switch (kind) {
     case "code":
-      return <Code2Icon className={cls} />;
+      return <Code2Icon className={cls} strokeWidth={1.75} />;
     case "globe":
-      return <GlobeIcon className={cls} />;
+      return <GlobeIcon className={cls} strokeWidth={1.75} />;
     case "draw":
-      return <PencilIcon className={cls} />;
+      return <PencilIcon className={cls} strokeWidth={1.75} />;
     case "gimp":
-      return <WandSparklesIcon className={cls} />;
+      return <WandSparklesIcon className={cls} strokeWidth={1.75} />;
     case "office":
-      return <FileSpreadsheetIcon className={cls} />;
+      return <FileSpreadsheetIcon className={cls} strokeWidth={1.75} />;
   }
 }
 
@@ -320,26 +320,36 @@ export function AgentChat({
           <ConversationScrollButton />
         </Conversation>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto px-3.5 py-8">
-          <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-            <EveMark className="ml-0.5 h-[15px] self-start text-foreground/90" />
+        <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto px-4 py-8">
+          <div className="mx-auto -mt-4 flex w-full max-w-[348px] flex-col gap-5">
+            <div className="flex flex-col gap-2 px-0.5">
+              <EveMark className="h-[14px] self-start text-foreground/90" />
+              <p className="text-[0.78125rem] leading-[1.5] text-muted-foreground">
+                {m.chat.emptySubtitle}
+              </p>
+            </div>
 
             <div className="flex flex-col gap-1.5">
               {m.chat.starters.map((task) => (
                 <button
-                  className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-3.5 py-2.5 text-left transition-colors hover:border-foreground/15 hover:bg-accent/60 disabled:pointer-events-none disabled:opacity-45"
+                  className="group flex min-h-10 items-center justify-between gap-2.5 rounded-xl border border-border/80 bg-card/75 px-3 py-2 text-left transition-all hover:border-foreground/15 hover:bg-card hover:shadow-2xs disabled:pointer-events-none disabled:opacity-45"
                   disabled={composerDisabled || desktopBooting}
                   key={task.id}
                   onClick={() => void sendTextToAgent(task.prompt)}
                   type="button"
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
-                    <StarterIcon kind={task.icon} />
-                    <span className="truncate font-medium text-[13px] text-foreground/90 group-hover:text-foreground">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted/75 transition-colors group-hover:bg-accent">
+                      <StarterIcon kind={task.icon} />
+                    </span>
+                    <span className="truncate font-medium text-[0.8125rem] leading-[1.4] text-foreground/90 group-hover:text-foreground">
                       {task.label}
                     </span>
                   </span>
-                  <ArrowUpRightIcon className="size-3.5 shrink-0 text-muted-foreground/40 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground/75" />
+                  <ArrowUpRightIcon
+                    className="size-3.5 shrink-0 text-muted-foreground/35 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground/70"
+                    strokeWidth={1.75}
+                  />
                 </button>
               ))}
             </div>
@@ -358,26 +368,26 @@ export function AgentChat({
             <Select disabled={composerDisabled} onValueChange={handleModelChange} value={selectedModel.id}>
               <SelectTrigger
                 aria-label={m.chat.modelAria}
-                className="h-7 gap-1.5 rounded-full border-0 bg-transparent px-2.5 font-medium text-muted-foreground text-xs shadow-none hover:bg-accent/70 hover:text-foreground focus-visible:ring-1 dark:bg-transparent dark:hover:bg-accent/70 [&_svg]:size-3.5"
+                className="h-7! gap-1 rounded-lg border-0 bg-transparent px-2 font-medium text-[0.75rem] text-muted-foreground shadow-none hover:bg-accent/70 hover:text-foreground focus-visible:ring-1 dark:bg-transparent dark:hover:bg-accent/70 [&_svg]:size-3! [&_svg]:opacity-55"
                 size="sm"
               >
                 <span className="truncate">{selectedModel.label}</span>
               </SelectTrigger>
               <SelectContent
                 align="start"
-                className="w-60 rounded-xl border-border bg-popover/95 p-1 shadow-lg backdrop-blur-md"
+                className="w-56 rounded-xl border-border bg-popover/95 p-1 shadow-lg backdrop-blur-md"
                 position="popper"
                 side="top"
                 sideOffset={8}
               >
                 {AVAILABLE_MODELS.map((option) => (
                   <SelectItem
-                    className="rounded-lg py-2 pr-8 pl-2.5 text-xs [&>span:last-child]:w-full [&>span:last-child]:justify-between"
+                    className="rounded-lg py-1.5 pr-8 pl-2.5 text-[0.75rem] [&>span:last-child]:w-full [&>span:last-child]:justify-between"
                     key={option.id}
                     value={option.id}
                   >
                     <span className="font-medium text-foreground">{option.label}</span>
-                    <span className="text-[11px] text-muted-foreground">{option.provider}</span>
+                    <span className="text-[0.6875rem] text-muted-foreground">{option.provider}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -414,7 +424,12 @@ function ComposerAction({
   const canSubmit = hasInputText || attachments.files.length > 0;
 
   if (!canCancel || canSubmit) {
-    return <PromptInputSubmit disabled={isResuming} />;
+    return (
+      <PromptInputSubmit
+        className={canSubmit ? undefined : "opacity-35 hover:opacity-55"}
+        disabled={isResuming}
+      />
+    );
   }
 
   return (

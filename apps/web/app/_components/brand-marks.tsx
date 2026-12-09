@@ -52,12 +52,24 @@ export function BrandLockup({
   readonly className?: string;
 }) {
   return (
-    <span className={cn("inline-flex items-center select-none text-foreground", size === "md" ? "gap-2.5" : "gap-2", className)}>
-      <EveMark className={size === "md" ? "h-[15px]" : "h-3"} />
-      <span aria-hidden="true" className={cn("font-light text-muted-foreground/50", size === "md" ? "text-sm" : "text-xs")}>
+    <span
+      className={cn(
+        "inline-flex items-center select-none text-foreground",
+        size === "md" ? "gap-2.5" : "gap-1.5",
+        className,
+      )}
+    >
+      <EveMark className={size === "md" ? "h-[16px]" : "h-[12.5px]"} />
+      <span
+        aria-hidden="true"
+        className={cn(
+          "font-normal leading-none text-muted-foreground/45",
+          size === "md" ? "text-[0.875rem]" : "text-[0.6875rem]",
+        )}
+      >
         ×
       </span>
-      <Hi0Mark className={size === "md" ? "h-[19px]" : "h-[15px]"} />
+      <Hi0Mark className={size === "md" ? "h-[20px]" : "h-[15.5px]"} />
     </span>
   );
 }

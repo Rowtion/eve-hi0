@@ -71,6 +71,7 @@ export interface Messages {
   };
   readonly chat: {
     readonly sectionAria: string;
+    readonly emptySubtitle: string;
     readonly askPlaceholder: string;
     readonly modelAria: string;
     readonly stopAria: string;
@@ -182,6 +183,7 @@ const EN_MESSAGES: Messages = {
   },
   chat: {
     sectionAria: "eve chat",
+    emptySubtitle: "Pick an example or describe any task for the live desktop.",
     askPlaceholder: "Ask eve…",
     modelAria: "Model",
     stopAria: "Stop",
@@ -334,6 +336,7 @@ const ZH_MESSAGES: Messages = {
   },
   chat: {
     sectionAria: "eve 对话",
+    emptySubtitle: "选一个示例，或直接告诉我你想在桌面上做什么。",
     askPlaceholder: "向 eve 发送指令…",
     modelAria: "选择模型",
     stopAria: "停止",

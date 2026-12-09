@@ -173,7 +173,7 @@ function Steps({
       <Fragment key={call.callId}>
         <ToolLine part={call} state={toolCallState(view, call)} />
         {nested.length > 0 ? (
-          <div className="ml-[calc(--spacing(2)-1px)] border-l pl-4">
+          <div className="ml-[6.5px] border-l border-border/80 pl-3.5">
             <Trace>{nested.map(toolLines)}</Trace>
           </div>
         ) : null}

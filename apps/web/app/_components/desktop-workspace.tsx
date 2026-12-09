@@ -339,8 +339,8 @@ export function DesktopWorkspace({
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
       {/* Single minimal studio top chrome */}
-      <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b bg-background px-3.5">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-background/95 px-3.5">
+        <div className="flex min-w-0 items-center gap-2">
           <a
             aria-label={m.workspace.homeAria}
             className="inline-flex items-center transition-opacity hover:opacity-80"
@@ -349,22 +349,24 @@ export function DesktopWorkspace({
             <BrandLockup size="sm" />
           </a>
 
+          <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border/90" />
+
           <div className="flex items-center gap-1">
             <a
               aria-label={m.workspace.githubAria}
-              className="inline-flex size-6.5 items-center justify-center rounded-md border border-border bg-transparent text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-accent/60 hover:text-foreground"
+              className="inline-flex size-6 items-center justify-center rounded-[6px] border border-border/85 bg-transparent text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-accent/70 hover:text-foreground"
               href="https://github.com/Rowtion/eve-hi0"
               rel="noreferrer"
               target="_blank"
               title={m.workspace.githubTitle}
             >
-              <svg aria-hidden="true" className="size-3.5 fill-current" viewBox="0 0 16 16">
+              <svg aria-hidden="true" className="size-3 fill-current" viewBox="0 0 16 16">
                 <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
               </svg>
             </a>
             <button
               aria-label={m.workspace.howItWorks}
-              className="inline-flex size-6.5 items-center justify-center rounded-md border border-border bg-transparent font-medium text-muted-foreground text-xs transition-colors hover:border-foreground/20 hover:bg-accent/60 hover:text-foreground"
+              className="inline-flex size-6 items-center justify-center rounded-[6px] border border-border/85 bg-transparent font-medium text-[0.6875rem] leading-none text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-accent/70 hover:text-foreground"
               onClick={openHowItWorks}
               title={m.workspace.howItWorks}
               type="button"
@@ -373,7 +375,7 @@ export function DesktopWorkspace({
             </button>
             <button
               aria-label={m.common.languageToggleTooltip}
-              className="inline-flex h-6.5 min-w-6.5 items-center justify-center rounded-md border border-border bg-transparent px-1.5 font-medium text-[11px] text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-accent/60 hover:text-foreground"
+              className="inline-flex h-6 min-w-6 items-center justify-center rounded-[6px] border border-border/85 bg-transparent px-1.5 font-medium text-[0.6875rem] leading-none text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-accent/70 hover:text-foreground"
               onClick={handleToggleLocale}
               title={m.common.languageToggleTooltip}
               type="button"
@@ -384,16 +386,16 @@ export function DesktopWorkspace({
 
           {hasActiveSession ? (
             <>
-              <span aria-hidden="true" className="h-3.5 w-px bg-border" />
+              <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border/90" />
               <Button
                 aria-label={m.workspace.newChatAria}
-                className="h-7 gap-1 px-2 text-muted-foreground text-xs hover:text-foreground"
+                className="h-7 gap-1 rounded-md px-2 font-medium text-[0.75rem] text-muted-foreground hover:text-foreground"
                 onClick={() => window.location.assign("/")}
                 size="sm"
                 type="button"
                 variant="ghost"
               >
-                <PlusIcon className="size-3.5" />
+                <PlusIcon className="size-3.5" strokeWidth={1.75} />
                 <span>{m.workspace.newChat}</span>
               </Button>
             </>
@@ -401,10 +403,10 @@ export function DesktopWorkspace({
         </div>
 
         {/* Narrow-viewport view switch */}
-        <div className="flex items-center rounded-full border bg-muted/60 p-0.5 lg:hidden">
+        <div className="flex items-center rounded-full border border-border/85 bg-muted/60 p-0.5 lg:hidden">
           <button
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-xs transition-colors",
+              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium text-[0.75rem] leading-none transition-colors",
               mobileTab === "chat"
                 ? "bg-background text-foreground shadow-2xs"
                 : "text-muted-foreground hover:text-foreground",
@@ -412,12 +414,12 @@ export function DesktopWorkspace({
             onClick={() => setMobileTab("chat")}
             type="button"
           >
-            <MessageSquareIcon className="size-3" />
+            <MessageSquareIcon className="size-3" strokeWidth={1.75} />
             {m.workspace.tabChat}
           </button>
           <button
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-xs transition-colors",
+              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium text-[0.75rem] leading-none transition-colors",
               mobileTab === "desktop"
                 ? "bg-background text-foreground shadow-2xs"
                 : "text-muted-foreground hover:text-foreground",
@@ -425,7 +427,7 @@ export function DesktopWorkspace({
             onClick={() => setMobileTab("desktop")}
             type="button"
           >
-            <MonitorIcon className="size-3" />
+            <MonitorIcon className="size-3" strokeWidth={1.75} />
             {m.workspace.tabDesktop}
           </button>
         </div>
@@ -434,43 +436,43 @@ export function DesktopWorkspace({
         <div className="flex items-center gap-1">
           {desktopReady ? (
             <>
-              <div className="hidden items-center gap-1.5 pr-1 text-[11px] text-muted-foreground sm:flex">
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />
-                <span className="font-mono tabular-nums">
+              <div className="mr-0.5 hidden h-6.5 items-center rounded-full border border-border/80 bg-muted/55 pl-2.5 pr-1 text-[0.6875rem] text-muted-foreground sm:inline-flex">
+                <span aria-hidden="true" className="mr-1.5 size-1.5 rounded-full bg-emerald-500" />
+                <span className="font-mono font-medium tabular-nums text-foreground/80">
                   {remainingLabel ?? m.workspace.liveStatus}
                 </span>
+                {desktop?.mode === "vercel-sandbox" ? (
+                  <>
+                    <span aria-hidden="true" className="mx-1.5 h-3 w-px bg-border" />
+                    <button
+                      className="inline-flex h-5 items-center rounded-full px-1.5 font-mono font-medium text-[0.6875rem] text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-50"
+                      disabled={extending}
+                      onClick={() => void extendDesktop()}
+                      title={m.workspace.extendTooltip}
+                      type="button"
+                    >
+                      {extending ? "…" : "+10m"}
+                    </button>
+                  </>
+                ) : null}
               </div>
-
-              {desktop?.mode === "vercel-sandbox" ? (
-                <Button
-                  className="hidden h-7 px-2 font-mono text-[11px] text-muted-foreground hover:text-foreground sm:inline-flex"
-                  disabled={extending}
-                  onClick={() => void extendDesktop()}
-                  size="sm"
-                  title={m.workspace.extendTooltip}
-                  type="button"
-                  variant="ghost"
-                >
-                  {extending ? "…" : "+10m"}
-                </Button>
-              ) : null}
 
               <Button
                 aria-label={m.workspace.reloadDesktopAria}
-                className="size-7 p-0 text-muted-foreground hover:text-foreground"
+                className="size-7 rounded-md p-0 text-muted-foreground hover:text-foreground"
                 onClick={() => setIframeKey((k) => k + 1)}
                 size="icon-sm"
                 title={m.workspace.reloadDesktop}
                 type="button"
                 variant="ghost"
               >
-                <RefreshCwIcon className="size-3.5" />
+                <RefreshCwIcon className="size-3.5" strokeWidth={1.75} />
               </Button>
 
               {desktop?.desktopUrl ? (
                 <Button
                   asChild
-                  className="hidden size-7 p-0 text-muted-foreground hover:text-foreground md:inline-flex"
+                  className="hidden size-7 rounded-md p-0 text-muted-foreground hover:text-foreground md:inline-flex"
                   size="icon-sm"
                   title={m.workspace.openNewTab}
                   variant="ghost"
@@ -481,14 +483,14 @@ export function DesktopWorkspace({
                     rel="noreferrer"
                     target="_blank"
                   >
-                    <ExternalLinkIcon className="size-3.5" />
+                    <ExternalLinkIcon className="size-3.5" strokeWidth={1.75} />
                   </a>
                 </Button>
               ) : null}
 
               {desktop?.mode === "vercel-sandbox" ? (
                 <Button
-                  className="h-7 gap-1 px-2 text-muted-foreground text-xs hover:bg-destructive/10 hover:text-destructive"
+                  className="h-7 gap-1 rounded-md px-2 font-medium text-[0.75rem] text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                   disabled={stopping}
                   onClick={() => void stopDesktop()}
                   size="sm"
@@ -496,7 +498,7 @@ export function DesktopWorkspace({
                   type="button"
                   variant="ghost"
                 >
-                  <PowerOffIcon className="size-3.5" />
+                  <PowerOffIcon className="size-3.5" strokeWidth={1.75} />
                   <span className="hidden sm:inline">
                     {stopping ? m.workspace.stopping : m.workspace.stop}
                   </span>
@@ -505,7 +507,7 @@ export function DesktopWorkspace({
             </>
           ) : (
             <Button
-              className="h-7 rounded-full px-3 text-xs lg:hidden"
+              className="h-7 gap-1.5 rounded-full px-3 font-medium text-[0.75rem] lg:hidden"
               disabled={booting}
               onClick={() => void startDesktop(false)}
               size="sm"
@@ -514,7 +516,7 @@ export function DesktopWorkspace({
               {booting ? (
                 <Loader2Icon className="size-3 animate-spin" />
               ) : (
-                <PlayIcon className="size-3 fill-current" />
+                <PlayIcon className="size-2.5 fill-current" />
               )}
               <span>{booting ? m.workspace.booting : m.workspace.launch}</span>
             </Button>
@@ -523,14 +525,14 @@ export function DesktopWorkspace({
           {auth.passwordRequired ? (
             <Button
               aria-label={m.workspace.signOut}
-              className="size-7 p-0 text-muted-foreground hover:text-foreground"
+              className="size-7 rounded-md p-0 text-muted-foreground hover:text-foreground"
               onClick={() => void signOut()}
               size="icon-sm"
               title={m.workspace.signOut}
               type="button"
               variant="ghost"
             >
-              <LogOutIcon className="size-3.5" />
+              <LogOutIcon className="size-3.5" strokeWidth={1.75} />
             </Button>
           ) : null}
         </div>
@@ -606,11 +608,11 @@ export function DesktopWorkspace({
             <div className="relative flex h-full w-full items-center justify-center overflow-hidden p-8">
               <div aria-hidden="true" className="hi0-stage-backdrop pointer-events-none absolute inset-0" />
 
-              <div className="relative z-10 flex w-full max-w-xs flex-col items-center gap-6 text-center">
-                <Hi0Mark className="h-8 text-foreground/85" />
+              <div className="relative z-10 flex w-full max-w-xs flex-col items-center gap-5 text-center">
+                <Hi0Mark className="h-7 text-foreground/85" />
 
                 {booting ? (
-                  <div className="flex w-48 flex-col items-center gap-3">
+                  <div className="flex w-44 flex-col items-center gap-2.5">
                     <div className="h-0.5 w-full overflow-hidden rounded-full bg-border">
                       <div
                         className="h-full rounded-full bg-foreground/75 transition-all duration-700"
@@ -619,7 +621,7 @@ export function DesktopWorkspace({
                         }}
                       />
                     </div>
-                    <span className="font-mono text-muted-foreground text-xs">
+                    <span className="font-mono text-[0.75rem] text-muted-foreground">
                       {m.workspace.bootPhases[bootPhaseIdx]}
                     </span>
                   </div>
@@ -627,7 +629,7 @@ export function DesktopWorkspace({
                   <div className="flex flex-col items-center gap-3">
                     {desktopError ? (
                       <div
-                        className="flex items-center gap-2 rounded-full border border-destructive/30 bg-destructive/10 px-3 py-1 text-destructive text-xs"
+                        className="flex items-center gap-2 rounded-full border border-destructive/30 bg-destructive/10 px-3 py-1 text-[0.75rem] text-destructive"
                         role="alert"
                       >
                         <AlertCircleIcon className="size-3.5 shrink-0" />
@@ -636,11 +638,11 @@ export function DesktopWorkspace({
                     ) : null}
 
                     <Button
-                      className="h-9 gap-2 rounded-full px-5 font-medium text-[13px] shadow-none"
+                      className="h-8.5 gap-2 rounded-full px-4.5 font-medium text-[0.8125rem] shadow-none"
                       onClick={() => void startDesktop(false)}
                       type="button"
                     >
-                      <PlayIcon className="size-3.5 fill-current" />
+                      <PlayIcon className="size-3 fill-current" />
                       {m.workspace.launchDesktop}
                     </Button>
                   </div>

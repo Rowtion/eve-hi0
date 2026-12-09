@@ -318,7 +318,10 @@ export const PromptInputTextarea = ({
 
   return (
     <InputGroupTextarea
-      className={cn("field-sizing-content max-h-44 min-h-10 px-3.5 pt-2.5 pb-1 text-base md:text-[13.5px]", className)}
+      className={cn(
+        "field-sizing-content max-h-40 min-h-10 px-3.5 pt-2.5 pb-1 text-[0.875rem] leading-[1.55] placeholder:text-muted-foreground/70",
+        className,
+      )}
       name="message"
       onCompositionEnd={handleCompositionEnd}
       onCompositionStart={handleCompositionStart}
@@ -359,12 +362,12 @@ export const PromptInputSubmit = ({
 }: ComponentProps<typeof InputGroupButton>) => (
   <InputGroupButton
     aria-label="Submit"
-    className={cn("size-7 shrink-0 rounded-full", className)}
+    className={cn("size-7 shrink-0 rounded-full transition-opacity", className)}
     size={size}
     type="submit"
     variant={variant}
     {...props}
   >
-    {children ?? <ArrowUpIcon className="size-3.5" />}
+    {children ?? <ArrowUpIcon className="size-3.5" strokeWidth={2} />}
   </InputGroupButton>
 );
