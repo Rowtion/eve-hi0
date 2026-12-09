@@ -8,34 +8,19 @@ export interface ModelOption {
 
 export const AVAILABLE_MODELS: readonly ModelOption[] = [
   {
-    id: "deepseek/deepseek-v4.1-flash",
-    label: "DeepSeek V4.1 Flash",
-    provider: "DeepSeek",
+    id: "google/gemini-4-hydrogen",
+    label: "Gemini 4 Hydrogen",
+    provider: "Google",
   },
   {
-    id: "zai/glm-5.3-flash",
-    label: "GLM 5.3 Flash",
-    provider: "Z.ai",
+    id: "google/gemini-4-neon",
+    label: "Gemini 4 Neon",
+    provider: "Google",
   },
   {
-    id: "amazon/ergo-1.0",
-    label: "Ergo 1.0",
-    provider: "Amazon",
-  },
-  {
-    id: "zai/glm-5.3",
-    label: "GLM 5.3",
-    provider: "Z.ai",
-  },
-  {
-    id: "moonshotai/kimi-k3.1-pro",
-    label: "Kimi K3.1 Pro",
-    provider: "Moonshot AI",
-  },
-  {
-    id: "moonshotai/kimi-k3",
-    label: "Kimi K3",
-    provider: "Moonshot AI",
+    id: "google/gemini-4-carbon",
+    label: "Gemini 4 Carbon",
+    provider: "Google",
   },
 ];
 
