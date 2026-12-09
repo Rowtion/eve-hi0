@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircleIcon, ArrowRightIcon, Loader2Icon, LockIcon } from "lucide-react";
+import { AlertCircleIcon, ArrowRightIcon, GlobeIcon, Loader2Icon, LockIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,15 +51,18 @@ export function PasswordGate({
       <div aria-hidden="true" className="hi0-stage-backdrop pointer-events-none absolute inset-0 opacity-70" />
 
       <div className="absolute top-3.5 right-4 z-20">
-        <button
+        <Button
           aria-label={m.common.languageToggleTooltip}
-          className="inline-flex h-6 min-w-6 items-center justify-center rounded-[6px] border border-border/85 bg-background/80 px-1.5 font-medium text-[0.6875rem] leading-none text-muted-foreground backdrop-blur-xs transition-colors hover:border-foreground/20 hover:bg-accent/70 hover:text-foreground"
+          className="h-7 gap-1 rounded-md px-2 font-medium text-[0.75rem] text-muted-foreground hover:text-foreground"
           onClick={toggleLocale}
+          size="sm"
           title={m.common.languageToggleTooltip}
           type="button"
+          variant="ghost"
         >
-          {m.common.languageToggleLabel}
-        </button>
+          <GlobeIcon className="size-3.5" strokeWidth={1.75} />
+          <span>{m.common.languageToggleLabel}</span>
+        </Button>
       </div>
 
       <div className="relative z-10 flex w-full max-w-[296px] flex-col items-center gap-7">

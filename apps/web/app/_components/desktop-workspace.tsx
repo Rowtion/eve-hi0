@@ -3,10 +3,9 @@
 import {
   AlertCircleIcon,
   ExternalLinkIcon,
+  GlobeIcon,
   Loader2Icon,
   LogOutIcon,
-  MessageSquareIcon,
-  MonitorIcon,
   PlayIcon,
   PlusIcon,
   PowerOffIcon,
@@ -108,7 +107,6 @@ export function DesktopWorkspace({
     el.addEventListener("click", onBackdropClick);
     return () => el.removeEventListener("click", onBackdropClick);
   }, []);
-  const [mobileTab, setMobileTab] = useState<"chat" | "desktop">("chat");
   const [hasActiveSession, setHasActiveSession] = useState(Boolean(sessionId));
   const startInFlightRef = useRef<Promise<boolean> | null>(null);
 
@@ -373,15 +371,6 @@ export function DesktopWorkspace({
             >
               ?
             </button>
-            <button
-              aria-label={m.common.languageToggleTooltip}
-              className="inline-flex h-6 min-w-6 items-center justify-center rounded-[6px] border border-border/85 bg-transparent px-1.5 font-medium text-[0.6875rem] leading-none text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-accent/70 hover:text-foreground"
-              onClick={handleToggleLocale}
-              title={m.common.languageToggleTooltip}
-              type="button"
-            >
-              {m.common.languageToggleLabel}
-            </button>
           </div>
 
           {hasActiveSession ? (
@@ -400,36 +389,6 @@ export function DesktopWorkspace({
               </Button>
             </>
           ) : null}
-        </div>
-
-        {/* Narrow-viewport view switch */}
-        <div className="flex items-center rounded-full border border-border/85 bg-muted/60 p-0.5 lg:hidden">
-          <button
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium text-[0.75rem] leading-none transition-colors",
-              mobileTab === "chat"
-                ? "bg-background text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-            onClick={() => setMobileTab("chat")}
-            type="button"
-          >
-            <MessageSquareIcon className="size-3" strokeWidth={1.75} />
-            {m.workspace.tabChat}
-          </button>
-          <button
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium text-[0.75rem] leading-none transition-colors",
-              mobileTab === "desktop"
-                ? "bg-background text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-            onClick={() => setMobileTab("desktop")}
-            type="button"
-          >
-            <MonitorIcon className="size-3" strokeWidth={1.75} />
-            {m.workspace.tabDesktop}
-          </button>
         </div>
 
         {/* Quiet desktop session controls */}
@@ -504,23 +463,23 @@ export function DesktopWorkspace({
                   </span>
                 </Button>
               ) : null}
+
+              <span aria-hidden="true" className="mx-0.5 h-3.5 w-px bg-border/80" />
             </>
-          ) : (
-            <Button
-              className="h-7 gap-1.5 rounded-full px-3 font-medium text-[0.75rem] lg:hidden"
-              disabled={booting}
-              onClick={() => void startDesktop(false)}
-              size="sm"
-              type="button"
-            >
-              {booting ? (
-                <Loader2Icon className="size-3 animate-spin" />
-              ) : (
-                <PlayIcon className="size-2.5 fill-current" />
-              )}
-              <span>{booting ? m.workspace.booting : m.workspace.launch}</span>
-            </Button>
-          )}
+          ) : null}
+
+          <Button
+            aria-label={m.common.languageToggleTooltip}
+            className="h-7 gap-1 rounded-md px-2 font-medium text-[0.75rem] text-muted-foreground hover:text-foreground"
+            onClick={handleToggleLocale}
+            size="sm"
+            title={m.common.languageToggleTooltip}
+            type="button"
+            variant="ghost"
+          >
+            <GlobeIcon className="size-3.5" strokeWidth={1.75} />
+            <span>{m.common.languageToggleLabel}</span>
+          </Button>
 
           {auth.passwordRequired ? (
             <Button
@@ -541,16 +500,9 @@ export function DesktopWorkspace({
       {/* Main split workspace */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Left Pane: eve Chat */}
-        <div
-          className={cn(
-            "min-h-0 shrink-0 flex-col bg-background",
-            mobileTab === "chat"
-              ? "relative z-10 flex w-full lg:static lg:z-auto lg:w-auto"
-              : "hidden lg:flex",
-          )}
-        >
+        <div className="flex min-h-0 shrink-0 flex-col bg-background">
           <div
-            className="h-full w-full lg:w-[var(--left-pane-width)]"
+            className="h-full w-[340px] lg:w-[var(--left-pane-width)]"
             style={{ ["--left-pane-width" as string]: `${leftWidth}px` }}
           >
             <AgentChat
@@ -568,7 +520,7 @@ export function DesktopWorkspace({
         <div
           aria-label={m.workspace.resizeAria}
           aria-orientation="vertical"
-          className="group relative hidden w-px shrink-0 cursor-col-resize bg-border lg:block"
+          className="group relative w-px shrink-0 cursor-col-resize bg-border"
           onPointerDown={() => setDraggingSplit(true)}
           role="separator"
         >
@@ -580,16 +532,10 @@ export function DesktopWorkspace({
           />
         </div>
 
-        {/* Right Pane: Hi0 Wayland Desktop (kept mounted offscreen on narrow Chat tab) */}
+        {/* Right Pane: Hi0 Wayland Desktop */}
         <section
-          aria-hidden={mobileTab !== "desktop" ? true : undefined}
           aria-label={m.workspace.desktopAria}
-          className={cn(
-            "relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--stage-bg)]",
-            mobileTab === "desktop"
-              ? "relative z-10 lg:static lg:z-auto"
-              : "pointer-events-none invisible absolute inset-0 z-0 -translate-x-[200vw] lg:pointer-events-auto lg:visible lg:static lg:z-auto lg:translate-x-0",
-          )}
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--stage-bg)]"
         >
           {desktopReady && embedSrc ? (
             <div className="relative h-full w-full">

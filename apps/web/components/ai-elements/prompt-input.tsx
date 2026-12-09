@@ -319,7 +319,7 @@ export const PromptInputTextarea = ({
   return (
     <InputGroupTextarea
       className={cn(
-        "field-sizing-content max-h-40 min-h-10 px-3.5 pt-2.5 pb-1 text-[0.875rem] leading-[1.55] placeholder:text-muted-foreground/70",
+        "field-sizing-content max-h-40 min-h-10 px-3.5 pt-2.5 pb-1 text-[0.84375rem] md:text-[0.84375rem] leading-[1.55] placeholder:text-muted-foreground/70",
         className,
       )}
       name="message"

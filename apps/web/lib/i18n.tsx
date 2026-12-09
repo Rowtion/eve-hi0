@@ -121,7 +121,7 @@ export interface Messages {
 
 const EN_MESSAGES: Messages = {
   common: {
-    languageToggleLabel: "中",
+    languageToggleLabel: "中文",
     languageToggleTooltip: "切换到中文",
     networkError: "Network error.",
     close: "Close",
