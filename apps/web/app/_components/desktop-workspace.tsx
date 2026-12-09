@@ -1,0 +1,721 @@
+"use client";
+
+import {
+  AlertCircleIcon,
+  ExternalLinkIcon,
+  Loader2Icon,
+  LogOutIcon,
+  MessageSquareIcon,
+  MonitorIcon,
+  PlayIcon,
+  PlusIcon,
+  PowerOffIcon,
+  RefreshCwIcon,
+  XIcon,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { AgentChat } from "./agent-chat";
+import { BrandLockup, Hi0Mark } from "./brand-marks";
+import { PasswordGate } from "./password-gate";
+
+interface AuthStatus {
+  authenticated: boolean;
+  passwordRequired: boolean;
+  passwordConfigured: boolean;
+}
+
+interface DesktopSnapshot {
+  status: "ready" | "stopped";
+  mode: "vercel-sandbox" | "external";
+  sandboxName?: string;
+  desktopUrl?: string;
+  mcpUrl?: string;
+  region?: string;
+  vcpus?: number;
+  memoryMb?: number;
+  expiresAt?: number;
+  waylandReady?: boolean;
+  controlState?: string;
+  locked?: boolean;
+  image?: string;
+}
+
+const BOOT_PHASES = [
+  "Starting sandbox…",
+  "Pulling image…",
+  "Booting Wayland…",
+  "Connecting…",
+] as const;
+
+function formatRemaining(expiresAt: number | undefined, now: number): string | null {
+  if (!expiresAt) return null;
+  const remainingSec = Math.max(0, Math.floor((expiresAt - now) / 1000));
+  const mins = Math.floor(remainingSec / 60);
+  const secs = remainingSec % 60;
+  if (mins >= 60) {
+    return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+  }
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
+export function DesktopWorkspace({
+  sessionId,
+  sessionless = false,
+}: {
+  readonly sessionId?: string;
+  readonly sessionless?: boolean;
+}) {
+  const [auth, setAuth] = useState<AuthStatus | null>(null);
+  const [desktop, setDesktop] = useState<DesktopSnapshot | null>(null);
+  const [booting, setBooting] = useState(false);
+  const [bootPhaseIdx, setBootPhaseIdx] = useState(0);
+  const [stopping, setStopping] = useState(false);
+  const [extending, setExtending] = useState(false);
+  const [desktopError, setDesktopError] = useState<string | null>(null);
+  const [iframeKey, setIframeKey] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [systemTheme, setSystemTheme] = useState<"light" | "dark">("dark");
+  const [leftWidth, setLeftWidth] = useState(400);
+  const [draggingSplit, setDraggingSplit] = useState(false);
+  const howDialogRef = useRef<HTMLDialogElement | null>(null);
+
+  const openHowItWorks = useCallback(() => {
+    const el = howDialogRef.current;
+    if (el && !el.open) {
+      el.showModal();
+    }
+  }, []);
+
+  const closeHowItWorks = useCallback(() => {
+    const el = howDialogRef.current;
+    if (el?.open) {
+      el.close();
+    }
+  }, []);
+
+  useEffect(() => {
+    const el = howDialogRef.current;
+    if (!el || "closedBy" in HTMLDialogElement.prototype) return;
+    const onBackdropClick = (event: MouseEvent) => {
+      if (event.target !== el) return;
+      const rect = el.getBoundingClientRect();
+      const inside =
+        rect.top <= event.clientY &&
+        event.clientY <= rect.top + rect.height &&
+        rect.left <= event.clientX &&
+        event.clientX <= rect.left + rect.width;
+      if (!inside) el.close();
+    };
+    el.addEventListener("click", onBackdropClick);
+    return () => el.removeEventListener("click", onBackdropClick);
+  }, []);
+  const [mobileTab, setMobileTab] = useState<"chat" | "desktop">("chat");
+  const [hasActiveSession, setHasActiveSession] = useState(Boolean(sessionId));
+  const startInFlightRef = useRef<Promise<boolean> | null>(null);
+
+  // Sync explicit theme query param to the embedded Hi0 iframe (ensures Safari theme parity).
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => setSystemTheme(mq.matches ? "dark" : "light");
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
+
+  const fetchAuthStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/status", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as AuthStatus;
+      setAuth(data);
+    } catch {
+      setAuth({
+        authenticated: false,
+        passwordRequired: true,
+        passwordConfigured: true,
+      });
+    }
+  }, []);
+
+  const fetchDesktopStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/desktop/status", { cache: "no-store" });
+      if (res.status === 401) {
+        setAuth((prev) => (prev ? { ...prev, authenticated: false } : prev));
+        return;
+      }
+      if (!res.ok) return;
+      const data = (await res.json()) as { ok?: boolean; desktop?: DesktopSnapshot };
+      if (data.ok && data.desktop) {
+        setDesktop(data.desktop);
+      }
+    } catch {
+      // Ignore transient poll errors.
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchAuthStatus();
+  }, [fetchAuthStatus]);
+
+  useEffect(() => {
+    if (!auth?.authenticated) return;
+    void fetchDesktopStatus();
+  }, [auth?.authenticated, fetchDesktopStatus]);
+
+  // Gently refresh live desktop health while running & tab visible.
+  useEffect(() => {
+    if (!auth?.authenticated || desktop?.status !== "ready") return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void fetchDesktopStatus();
+      }
+    }, 20_000);
+    return () => window.clearInterval(interval);
+  }, [auth?.authenticated, desktop?.status, fetchDesktopStatus]);
+
+  // Countdown tick while a timed sandbox is live.
+  useEffect(() => {
+    if (desktop?.status !== "ready" || !desktop.expiresAt) return;
+    const tick = window.setInterval(() => setNowMs(Date.now()), 1_000);
+    return () => window.clearInterval(tick);
+  }, [desktop?.status, desktop?.expiresAt]);
+
+  // Cycle concise boot progress labels while Sandbox boots.
+  useEffect(() => {
+    if (!booting) {
+      setBootPhaseIdx(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setBootPhaseIdx((prev) => Math.min(prev + 1, BOOT_PHASES.length - 1));
+    }, 3_000);
+    return () => window.clearInterval(timer);
+  }, [booting]);
+
+  // Pointer drag handler for the split-pane divider.
+  useEffect(() => {
+    if (!draggingSplit) return;
+    const onMove = (event: PointerEvent) => {
+      const next = Math.max(320, Math.min(620, event.clientX));
+      setLeftWidth(next);
+    };
+    const onUp = () => setDraggingSplit(false);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+  }, [draggingSplit]);
+
+  const startDesktop = useCallback(
+    async (forceRestart = false): Promise<boolean> => {
+      if (!forceRestart && desktop?.status === "ready") return true;
+      if (startInFlightRef.current && !forceRestart) {
+        return startInFlightRef.current;
+      }
+
+      const task = (async () => {
+        setBooting(true);
+        setDesktopError(null);
+        try {
+          const res = await fetch("/api/desktop/start", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ forceRestart }),
+          });
+          const data = (await res.json()) as {
+            ok?: boolean;
+            desktop?: DesktopSnapshot;
+            error?: string;
+          };
+          if (!res.ok || !data.ok || !data.desktop) {
+            setDesktopError(data.error || "Failed to launch desktop.");
+            return false;
+          }
+          setDesktop(data.desktop);
+          setIframeKey((k) => k + 1);
+          return true;
+        } catch (err) {
+          setDesktopError(err instanceof Error ? err.message : "Network error.");
+          return false;
+        } finally {
+          setBooting(false);
+          startInFlightRef.current = null;
+        }
+      })();
+
+      startInFlightRef.current = task;
+      return task;
+    },
+    [desktop?.status],
+  );
+
+  const stopDesktop = useCallback(async () => {
+    if (stopping) return;
+    setStopping(true);
+    setDesktopError(null);
+    try {
+      await fetch("/api/desktop/stop", { method: "POST" });
+      setDesktop((prev) => ({
+        status: "stopped",
+        mode: prev?.mode ?? "vercel-sandbox",
+        image: prev?.image,
+      }));
+    } catch {
+      setDesktopError("Unable to stop sandbox.");
+    } finally {
+      setStopping(false);
+    }
+  }, [stopping]);
+
+  const extendDesktop = useCallback(async () => {
+    if (extending) return;
+    setExtending(true);
+    try {
+      const res = await fetch("/api/desktop/extend", { method: "POST" });
+      const data = (await res.json()) as { ok?: boolean; expiresAt?: number };
+      if (res.ok && data.ok && data.expiresAt) {
+        setDesktop((prev) => (prev ? { ...prev, expiresAt: data.expiresAt } : prev));
+      }
+    } finally {
+      setExtending(false);
+    }
+  }, [extending]);
+
+  const signOut = useCallback(async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setAuth((prev) => (prev ? { ...prev, authenticated: false } : prev));
+  }, []);
+
+  const desktopReady = desktop?.status === "ready" && Boolean(desktop.desktopUrl);
+  const embedSrc = useMemo(() => {
+    if (!desktop?.desktopUrl) return null;
+    const base = desktop.desktopUrl.replace(/\/+$/, "");
+    return `${base}/?embed=1&theme=${systemTheme}`;
+  }, [desktop?.desktopUrl, systemTheme]);
+
+  const remainingLabel = formatRemaining(desktop?.expiresAt, nowMs);
+
+  if (auth === null) {
+    return (
+      <main className="flex h-dvh items-center justify-center bg-background text-muted-foreground">
+        <Loader2Icon className="size-4 animate-spin" />
+      </main>
+    );
+  }
+
+  if (!auth.authenticated) {
+    return (
+      <PasswordGate
+        onAuthenticated={() => {
+          setAuth((prev) => (prev ? { ...prev, authenticated: true } : prev));
+        }}
+        passwordConfigured={auth.passwordConfigured}
+      />
+    );
+  }
+
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+      {/* Single minimal studio top chrome */}
+      <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b bg-background px-3.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <a
+            aria-label="eve × Hi0 Home"
+            className="inline-flex items-center transition-opacity hover:opacity-80"
+            href="/"
+          >
+            <BrandLockup size="sm" />
+          </a>
+
+          <div className="flex items-center gap-1">
+            <a
+              aria-label="GitHub repository"
+              className="inline-flex size-6.5 items-center justify-center rounded-md border border-border bg-transparent text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-accent/60 hover:text-foreground"
+              href="https://github.com/Rowtion/eve-hi0"
+              rel="noreferrer"
+              target="_blank"
+              title="GitHub"
+            >
+              <svg aria-hidden="true" className="size-3.5 fill-current" viewBox="0 0 16 16">
+                <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+              </svg>
+            </a>
+            <button
+              aria-label="How it works"
+              className="inline-flex size-6.5 items-center justify-center rounded-md border border-border bg-transparent font-medium text-muted-foreground text-xs transition-colors hover:border-foreground/20 hover:bg-accent/60 hover:text-foreground"
+              onClick={openHowItWorks}
+              title="How it works"
+              type="button"
+            >
+              ?
+            </button>
+          </div>
+
+          {hasActiveSession ? (
+            <>
+              <span aria-hidden="true" className="h-3.5 w-px bg-border" />
+              <Button
+                aria-label="Start a new chat"
+                className="h-7 gap-1 px-2 text-muted-foreground text-xs hover:text-foreground"
+                onClick={() => window.location.assign("/")}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                <PlusIcon className="size-3.5" />
+                <span>New</span>
+              </Button>
+            </>
+          ) : null}
+        </div>
+
+        {/* Narrow-viewport view switch */}
+        <div className="flex items-center rounded-full border bg-muted/60 p-0.5 lg:hidden">
+          <button
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-xs transition-colors",
+              mobileTab === "chat"
+                ? "bg-background text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            onClick={() => setMobileTab("chat")}
+            type="button"
+          >
+            <MessageSquareIcon className="size-3" />
+            Chat
+          </button>
+          <button
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium text-xs transition-colors",
+              mobileTab === "desktop"
+                ? "bg-background text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            onClick={() => setMobileTab("desktop")}
+            type="button"
+          >
+            <MonitorIcon className="size-3" />
+            Desktop
+          </button>
+        </div>
+
+        {/* Quiet desktop session controls */}
+        <div className="flex items-center gap-1">
+          {desktopReady ? (
+            <>
+              <div className="hidden items-center gap-1.5 pr-1 text-[11px] text-muted-foreground sm:flex">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />
+                <span className="font-mono tabular-nums">{remainingLabel ?? "Live"}</span>
+              </div>
+
+              {desktop?.mode === "vercel-sandbox" ? (
+                <Button
+                  className="hidden h-7 px-2 font-mono text-[11px] text-muted-foreground hover:text-foreground sm:inline-flex"
+                  disabled={extending}
+                  onClick={() => void extendDesktop()}
+                  size="sm"
+                  title="Extend session by 10 minutes"
+                  type="button"
+                  variant="ghost"
+                >
+                  {extending ? "…" : "+10m"}
+                </Button>
+              ) : null}
+
+              <Button
+                aria-label="Reload desktop frame"
+                className="size-7 p-0 text-muted-foreground hover:text-foreground"
+                onClick={() => setIframeKey((k) => k + 1)}
+                size="icon-sm"
+                title="Reload desktop"
+                type="button"
+                variant="ghost"
+              >
+                <RefreshCwIcon className="size-3.5" />
+              </Button>
+
+              {desktop?.desktopUrl ? (
+                <Button
+                  asChild
+                  className="hidden size-7 p-0 text-muted-foreground hover:text-foreground md:inline-flex"
+                  size="icon-sm"
+                  title="Open desktop in new tab"
+                  variant="ghost"
+                >
+                  <a
+                    aria-label="Open desktop in new tab"
+                    href={desktop.desktopUrl}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    <ExternalLinkIcon className="size-3.5" />
+                  </a>
+                </Button>
+              ) : null}
+
+              {desktop?.mode === "vercel-sandbox" ? (
+                <Button
+                  className="h-7 gap-1 px-2 text-muted-foreground text-xs hover:bg-destructive/10 hover:text-destructive"
+                  disabled={stopping}
+                  onClick={() => void stopDesktop()}
+                  size="sm"
+                  title="Stop sandbox"
+                  type="button"
+                  variant="ghost"
+                >
+                  <PowerOffIcon className="size-3.5" />
+                  <span className="hidden sm:inline">{stopping ? "Stopping" : "Stop"}</span>
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <Button
+              className="h-7 rounded-full px-3 text-xs lg:hidden"
+              disabled={booting}
+              onClick={() => void startDesktop(false)}
+              size="sm"
+              type="button"
+            >
+              {booting ? (
+                <Loader2Icon className="size-3 animate-spin" />
+              ) : (
+                <PlayIcon className="size-3 fill-current" />
+              )}
+              <span>{booting ? "Booting" : "Launch"}</span>
+            </Button>
+          )}
+
+          {auth.passwordRequired ? (
+            <Button
+              aria-label="Sign out"
+              className="size-7 p-0 text-muted-foreground hover:text-foreground"
+              onClick={() => void signOut()}
+              size="icon-sm"
+              title="Sign out"
+              type="button"
+              variant="ghost"
+            >
+              <LogOutIcon className="size-3.5" />
+            </Button>
+          ) : null}
+        </div>
+      </header>
+
+      {/* Main split workspace */}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {/* Left Pane: eve Chat */}
+        <div
+          className={cn(
+            "min-h-0 shrink-0 flex-col bg-background",
+            mobileTab === "chat"
+              ? "relative z-10 flex w-full lg:static lg:z-auto lg:w-auto"
+              : "hidden lg:flex",
+          )}
+        >
+          <div
+            className="h-full w-full lg:w-[var(--left-pane-width)]"
+            style={{ ["--left-pane-width" as string]: `${leftWidth}px` }}
+          >
+            <AgentChat
+              desktopBooting={booting}
+              desktopReady={desktopReady}
+              onActiveSessionChange={setHasActiveSession}
+              onEnsureDesktop={() => startDesktop(false)}
+              sessionId={sessionId}
+              sessionless={sessionless}
+            />
+          </div>
+        </div>
+
+        {/* Hairline split resize handle */}
+        <div
+          aria-label="Resize split panels"
+          aria-orientation="vertical"
+          className="group relative hidden w-px shrink-0 cursor-col-resize bg-border lg:block"
+          onPointerDown={() => setDraggingSplit(true)}
+          role="separator"
+        >
+          <div
+            className={cn(
+              "absolute inset-y-0 -right-1 -left-1 transition-colors group-hover:bg-foreground/10",
+              draggingSplit ? "bg-foreground/15" : "",
+            )}
+          />
+        </div>
+
+        {/* Right Pane: Hi0 Wayland Desktop (kept mounted offscreen on narrow Chat tab) */}
+        <section
+          aria-hidden={mobileTab !== "desktop" ? true : undefined}
+          aria-label="Hi0 desktop"
+          className={cn(
+            "relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--stage-bg)]",
+            mobileTab === "desktop"
+              ? "relative z-10 lg:static lg:z-auto"
+              : "pointer-events-none invisible absolute inset-0 z-0 -translate-x-[200vw] lg:pointer-events-auto lg:visible lg:static lg:z-auto lg:translate-x-0",
+          )}
+        >
+          {desktopReady && embedSrc ? (
+            <div className="relative h-full w-full">
+              <iframe
+                allow="clipboard-read; clipboard-write"
+                className={cn(
+                  "h-full w-full border-0 bg-[var(--stage-bg)]",
+                  draggingSplit ? "pointer-events-none" : "",
+                )}
+                key={`${embedSrc}:${iframeKey}`}
+                src={embedSrc}
+                title="Hi0 Desktop"
+              />
+            </div>
+          ) : (
+            <div className="relative flex h-full w-full items-center justify-center overflow-hidden p-8">
+              <div aria-hidden="true" className="hi0-stage-backdrop pointer-events-none absolute inset-0" />
+
+              <div className="relative z-10 flex w-full max-w-xs flex-col items-center gap-6 text-center">
+                <Hi0Mark className="h-8 text-foreground/85" />
+
+                {booting ? (
+                  <div className="flex w-48 flex-col items-center gap-3">
+                    <div className="h-0.5 w-full overflow-hidden rounded-full bg-border">
+                      <div
+                        className="h-full rounded-full bg-foreground/75 transition-all duration-700"
+                        style={{
+                          width: `${Math.min(92, ((bootPhaseIdx + 1) / BOOT_PHASES.length) * 85)}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="font-mono text-muted-foreground text-xs">
+                      {BOOT_PHASES[bootPhaseIdx]}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center gap-3">
+                    {desktopError ? (
+                      <div
+                        className="flex items-center gap-2 rounded-full border border-destructive/30 bg-destructive/10 px-3 py-1 text-destructive text-xs"
+                        role="alert"
+                      >
+                        <AlertCircleIcon className="size-3.5 shrink-0" />
+                        <span>{desktopError}</span>
+                      </div>
+                    ) : null}
+
+                    <Button
+                      className="h-9 gap-2 rounded-full px-5 font-medium text-[13px] shadow-none"
+                      onClick={() => void startDesktop(false)}
+                      type="button"
+                    >
+                      <PlayIcon className="size-3.5 fill-current" />
+                      Launch Desktop
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* How it works — native top-layer light-dismiss dialog */}
+      <dialog
+        aria-labelledby="hi0-how-title"
+        className="hi0-how-dialog"
+        ref={howDialogRef}
+        {...({ closedby: "any" } as Record<string, string>)}
+      >
+        <div className="flex items-center justify-between border-b px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <BrandLockup size="sm" />
+            <span aria-hidden="true" className="h-3 w-px bg-border" />
+            <h2 className="font-medium text-foreground text-xs" id="hi0-how-title">
+              How it works
+            </h2>
+          </div>
+          <button
+            aria-label="Close"
+            className="inline-flex size-6.5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            onClick={closeHowItWorks}
+            type="button"
+          >
+            <XIcon className="size-3.5" />
+          </button>
+        </div>
+
+        <div className="space-y-3.5 px-4 py-4 text-[13px] leading-relaxed">
+          <div className="flex gap-3">
+            <span className="mt-0.5 font-mono text-[11px] text-muted-foreground">01</span>
+            <div>
+              <p className="font-medium text-foreground">Durable eve agent</p>
+              <p className="mt-0.5 text-muted-foreground text-xs">
+                Orchestrates multi-step tasks with checkpointed turns and connects to your live desktop over dynamic MCP.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex gap-3">
+            <span className="mt-0.5 font-mono text-[11px] text-muted-foreground">02</span>
+            <div>
+              <p className="font-medium text-foreground">120 FPS pure Wayland desktop</p>
+              <p className="mt-0.5 text-muted-foreground text-xs">
+                Boots an isolated Debian microVM in Vercel Sandbox running Chromium, VS Code, GIMP, LibreOffice, and Canvas streamed natively via wlandr—no VNC.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex gap-3">
+            <span className="mt-0.5 font-mono text-[11px] text-muted-foreground">03</span>
+            <div>
+              <p className="font-medium text-foreground">Instant human takeover</p>
+              <p className="mt-0.5 text-muted-foreground text-xs">
+                Take over with your mouse and keyboard anytime—or step in when eve hands off—then click the top check button to hand control back.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between border-t bg-muted/35 px-4 py-2.5 text-xs">
+          <div className="flex items-center gap-3 text-muted-foreground">
+            <a
+              className="transition-colors hover:text-foreground"
+              href="https://github.com/Rowtion/eve-hi0"
+              rel="noreferrer"
+              target="_blank"
+            >
+              GitHub ↗
+            </a>
+            <a
+              className="transition-colors hover:text-foreground"
+              href="https://hi0.app"
+              rel="noreferrer"
+              target="_blank"
+            >
+              hi0.app ↗
+            </a>
+            <a
+              className="transition-colors hover:text-foreground"
+              href="https://eve.dev"
+              rel="noreferrer"
+              target="_blank"
+            >
+              eve.dev ↗
+            </a>
+          </div>
+          <Button
+            className="h-7 px-2.5 text-xs"
+            onClick={closeHowItWorks}
+            size="sm"
+            type="button"
+            variant="secondary"
+          >
+            Done
+          </Button>
+        </div>
+      </dialog>
+    </div>
+  );
+}

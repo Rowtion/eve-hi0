@@ -1,0 +1,31 @@
+---
+name: hi0-desktop
+description: Recipes and best practices for controlling the live Hi0 120 FPS pure Wayland desktop via Hi0 0.2.0 Code Mode (`hi0_search`, `hi0_execute`, `hi0_screenshot`, `human_takeover`).
+---
+
+# Hi0 Desktop Operating Guide
+
+## 1. Session Bootstrap
+At the start of a desktop task:
+1. Call `eve__search({ query: "hi0" })` to discover the `hi0` MCP tools.
+2. Call `hi0__hi0_search({ query: "apps windows recipes" })` once to get the exact current `hi0` Python SDK method signatures and running windows.
+
+## 2. Launching Visible GUI Apps
+Inside `hi0__hi0_execute` (Python):
+- Always call `hi0.phase("...")` before major stages so the Dynamic Island header narrates your progress.
+- Open web URLs or local HTML artifacts directly in Chromium (`file:///workspace/...`) so the user sees them live.
+- **Deterministic reload & default sizing**: To reload a Chromium page after editing a file, ALWAYS call `hi0.app.window("navigate", app="chromium", url="file:///workspace/...")` instead of sending `Ctrl+r`. Do **NOT** pass `layout="left"` or `layout="right"` unless the user explicitly asks to split-screen tile — let Hi0's Agent Stage size each window cleanly at its default widescreen proportion.
+- **Reserved ports**: Never open `http://127.0.0.1:8080` or `http://localhost:8080` in Chromium and never bind preview servers to `8080` (`8080` is Hi0's own desktop console; `48080`/`48081` are internal daemons). Use `file:///workspace/...` for static HTML or ports like `4173` / `5173` for HTTP servers.
+- Open files in real native Wayland apps (`vscode`, `canvas`, `libreoffice-calc`, `libreoffice-writer`, `gimp`, `foot`, `nautilus`).
+- **Keep HTML lightweight**: Favor clean, fast HTML/CSS over heavy animations or WebGL so Chromium stays responsive on 2 vCPU.
+- **Co-drawing on `canvas`**: Launch `canvas` (`hi0.app.launch("canvas")`), inspect its bounds, draw expressive strokes on one half using `hi0.ui.pointer(...)` (drag paths across canvas coordinates), then call `hi0__human_takeover` so the user draws the other half. After handback, capture a screenshot to inspect their drawing and finish or add complementary details.
+- **GIMP photo retouching**: Open `/workspace/input/rainbow-cat.png` visibly in GIMP (`hi0.app.launch("gimp", ...)`), apply color/contrast enhancements (either via GIMP's live dialogs/filters or by saving the enhanced result and opening it visibly in GIMP for review), save the final PNG to `/workspace/out/`, and call `hi0.deliver(...)`.
+- **LibreOffice Calc → Writer report**: Build a clean `.xlsx` financial workbook with formulas and an embedded chart (via `openpyxl`), generate a matching formatted `.docx` report (via `python-docx` + `matplotlib` chart if helpful), open both in `libreoffice-calc` and `libreoffice-writer` at their default window sizes (no forced `left`/`right` split), and call `hi0.deliver(...)` on both files.
+
+## 3. Visual QA & Deliverables
+- Use `includeScreenshot: true` on the final `hi0__hi0_execute` call (or call `hi0__hi0_screenshot`) to verify layout, typography, and rendering with vision.
+- Save final deliverables under `/workspace/out/` and register each with `hi0.deliver(path, title)`.
+
+## 4. Human Takeover Handoff
+- When human intervention is needed (login, 2FA, CAPTCHA, creative sign-off, or requested takeover), call `hi0__human_takeover({ reason: "...", kind: "review" })`.
+- Once `status === "handed_back"`, re-observe the live window (`hi0.ui.observe(...)`) because the Hi0 `epoch` incremented and prior element refs are invalidated.
