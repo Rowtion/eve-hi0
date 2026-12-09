@@ -27,7 +27,7 @@ export interface StarterTaskCopy {
   readonly id: string;
   readonly label: string;
   readonly prompt: string;
-  readonly icon: "code" | "globe" | "draw" | "diagram" | "office";
+  readonly icon: "code" | "globe" | "login" | "diagram" | "office";
 }
 
 export interface Messages {
@@ -232,11 +232,11 @@ const EN_MESSAGES: Messages = {
           "Browse today's Hacker News and GitHub Trending, pick the most interesting highlights, and put together a clean daily briefing.",
       },
       {
-        id: "co-draw",
-        label: "Co-draw with eve",
-        icon: "draw",
+        id: "login-takeover",
+        label: "Human Login Takeover",
+        icon: "login",
         prompt:
-          "Open the drawing canvas and start a fun scene or character sketch—leave open space for me to jump in and add my part, then hand control over and let's wrap it up together.",
+          "Open Swag Labs (saucedemo.com), sort the catalog by price, add the two best-value items to the cart, and summarize the order.",
       },
       {
         id: "excalidraw-arch",
@@ -391,11 +391,11 @@ const ZH_MESSAGES: Messages = {
           "浏览今天的 Hacker News 和 GitHub Trending，挑出最有意思的内容整理成一份简报。",
       },
       {
-        id: "co-draw",
-        label: "接力绘画",
-        icon: "draw",
+        id: "login-takeover",
+        label: "人工登录接管",
+        icon: "login",
         prompt:
-          "打开画板起一个有趣的场景或角色草图，留出空间让我接手画上我的创意，最后再由你一起润色收尾。",
+          "打开 Swag Labs（saucedemo.com），帮我按价格排序，把最划算的两件商品加入购物车并总结订单。",
       },
       {
         id: "excalidraw-arch",

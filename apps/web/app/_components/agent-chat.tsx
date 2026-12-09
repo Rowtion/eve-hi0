@@ -19,8 +19,8 @@ import {
   FileIcon,
   FileSpreadsheetIcon,
   GlobeIcon,
+  KeyRoundIcon,
   PaperclipIcon,
-  PencilIcon,
   SquareIcon,
   WorkflowIcon,
   XIcon,
@@ -56,8 +56,8 @@ function StarterIcon({ kind }: { readonly kind: StarterTaskCopy["icon"] }) {
       return <Code2Icon className={cls} strokeWidth={1.75} />;
     case "globe":
       return <GlobeIcon className={cls} strokeWidth={1.75} />;
-    case "draw":
-      return <PencilIcon className={cls} strokeWidth={1.75} />;
+    case "login":
+      return <KeyRoundIcon className={cls} strokeWidth={1.75} />;
     case "diagram":
       return <WorkflowIcon className={cls} strokeWidth={1.75} />;
     case "office":
