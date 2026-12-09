@@ -12,7 +12,7 @@ At the start of a desktop task:
 
 ## 2. Launching Visible GUI Apps
 Inside `hi0__hi0_execute` (Python):
-- Always call `hi0.phase("...")` in the same language as the user's message before major stages so the Dynamic Island header narrates your progress.
+- Always call `hi0.phase("...")`, `hi0.deliver(path, "...")`, `hi0_execute(title="...")`, and `declare.*` strictly in the **exact same language** as the user's prompt (100% English with zero Chinese characters when the user wrote in English; Simplified Chinese when the user wrote in Chinese).
 - Open web URLs or local HTML artifacts directly in Chromium (`file:///workspace/...`) so the user sees them live.
 - **Deterministic reload & default sizing**: To reload a Chromium page after editing a file, ALWAYS call `hi0.app.window("navigate", app="chromium", url="file:///workspace/...")` instead of sending `Ctrl+r`. Do **NOT** pass `layout="left"` or `layout="right"` unless the user explicitly asks to split-screen tile — let Hi0's Agent Stage size each window cleanly at its default widescreen proportion.
 - **Reserved ports**: Never open `http://127.0.0.1:8080` or `http://localhost:8080` in Chromium and never bind preview servers to `8080` (`8080` is Hi0's own desktop console; `48080`/`48081` are internal daemons). Use `file:///workspace/...` for static HTML or ports like `4173` / `5173` for HTTP servers.

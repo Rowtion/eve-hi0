@@ -34,10 +34,20 @@ export async function POST(request: Request) {
       ? configuredExternal
       : desktopCookie?.desktopUrl;
 
+  const shortLocale = language === "zh-Hans" ? "zh" : "en";
+  const applyLocaleCookie = (res: NextResponse) => {
+    res.cookies.set("eve_hi0_locale", shortLocale, {
+      path: "/",
+      maxAge: 31536000,
+      sameSite: "lax",
+    });
+    return res;
+  };
+
   if (!desktopUrl) {
-    return NextResponse.json({ ok: true, synced: false });
+    return applyLocaleCookie(NextResponse.json({ ok: true, synced: false }));
   }
 
   const synced = await syncDesktopLocale(desktopUrl, language);
-  return NextResponse.json({ ok: true, synced, language });
+  return applyLocaleCookie(NextResponse.json({ ok: true, synced, language }));
 }

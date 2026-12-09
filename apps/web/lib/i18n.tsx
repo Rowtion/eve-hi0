@@ -13,6 +13,15 @@ import {
 export type Locale = "en" | "zh";
 
 const STORAGE_KEY = "eve:hi0:locale";
+export const LOCALE_COOKIE_NAME = "eve_hi0_locale";
+
+function writeLocaleCookie(next: Locale) {
+  try {
+    document.cookie = `${LOCALE_COOKIE_NAME}=${next}; path=/; max-age=31536000; samesite=lax`;
+  } catch {
+    // Ignore restricted cookie environments.
+  }
+}
 
 export interface StarterTaskCopy {
   readonly id: string;
@@ -484,11 +493,13 @@ export function I18nProvider({ children }: { readonly children: ReactNode }) {
     const detected = detectInitialClientLocale();
     setLocaleState(detected);
     document.documentElement.lang = toHi0Locale(detected);
+    writeLocaleCookie(detected);
   }, []);
 
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
     document.documentElement.lang = toHi0Locale(next);
+    writeLocaleCookie(next);
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
     } catch {
@@ -500,6 +511,7 @@ export function I18nProvider({ children }: { readonly children: ReactNode }) {
     setLocaleState((prev) => {
       const next: Locale = prev === "zh" ? "en" : "zh";
       document.documentElement.lang = toHi0Locale(next);
+      writeLocaleCookie(next);
       try {
         window.localStorage.setItem(STORAGE_KEY, next);
       } catch {

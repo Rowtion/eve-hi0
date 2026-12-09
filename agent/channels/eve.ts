@@ -36,6 +36,7 @@ function operatorDesktopAuth(): AuthFn<Request> {
     const desktopUrl = desktop?.desktopUrl.replace(/\/+$/, "") ?? fallbackUrl;
     const sandboxName = desktop?.sandboxName ?? (fallbackUrl ? "external-hi0" : undefined);
     const modelId = resolveModelOption(cookies[MODEL_COOKIE_NAME]).id;
+    const locale: "en" | "zh" = cookies.eve_hi0_locale === "zh" ? "zh" : "en";
     const clientIp = extractClientIp(request.headers);
 
     const passwordRequired = isPasswordProtectionRequired();
@@ -48,6 +49,7 @@ function operatorDesktopAuth(): AuthFn<Request> {
         principalType: "user",
         attributes: {
           modelId,
+          locale,
           clientIp,
           ...(desktopUrl ? { desktopUrl } : {}),
           ...(sandboxName ? { sandboxName } : {}),
@@ -63,6 +65,7 @@ function operatorDesktopAuth(): AuthFn<Request> {
         principalType: "user",
         attributes: {
           modelId,
+          locale,
           clientIp,
           ...(desktopUrl ? { desktopUrl } : {}),
           ...(sandboxName ? { sandboxName } : {}),
@@ -89,7 +92,7 @@ export default eveChannel({
   onMessage(ctx) {
     const auth = defaultEveAuth(ctx);
     const attrs = ctx.eve.caller?.attributes as
-      | { desktopUrl?: string; sandboxName?: string; clientIp?: string }
+      | { desktopUrl?: string; sandboxName?: string; clientIp?: string; locale?: "en" | "zh" }
       | undefined;
 
     if (
@@ -117,18 +120,21 @@ export default eveChannel({
     }
 
     const desktopConnected = Boolean(attrs?.desktopUrl || process.env.HI0_HUB_URL);
+    const languageLock =
+      attrs?.locale === "zh"
+        ? "STRICT LANGUAGE LOCK: Match the language of the user's latest message. The workspace UI is currently Simplified Chinese — when the user writes in Chinese, write ALL chat messages, hi0.phase(...) titles, hi0.deliver(...) titles, hi0_execute(title=...) arguments, declare.* titles, and human_takeover(reason=...) in natural Simplified Chinese; if the user writes in English, write ALL of them 100% in natural English with ZERO Chinese characters."
+        : "STRICT LANGUAGE LOCK: Match the language of the user's latest message. The workspace UI is currently English — unless the user explicitly wrote in Chinese, you MUST write ALL chat messages, hi0.phase(...) titles, hi0.deliver(...) titles, hi0_execute(title=...) arguments, declare.sessionTitle / turnTitle / phaseTitle, and human_takeover(reason=...) 100% in natural English. NEVER emit Chinese characters anywhere in phase titles, deliverable titles, or tool arguments when the user prompt is in English.";
 
     return {
       auth,
-      clientContext: desktopConnected
-        ? [
-            "Live Hi0 120 FPS Wayland Linux desktop is connected via the `hi0` MCP connection. " +
-              "The user is watching the desktop live in the right pane beside this chat.",
-          ]
-        : [
-            "No live Hi0 desktop sandbox is running yet. Tell the user to click 'Launch Live Desktop' " +
-              "in the right pane so you can control Chromium, VS Code, LibreOffice, and GIMP live.",
-          ],
+      clientContext: [
+        desktopConnected
+          ? "Live Hi0 120 FPS Wayland Linux desktop is connected via the `hi0` MCP connection. " +
+            "The user is watching the desktop live in the right pane beside this chat."
+          : "No live Hi0 desktop sandbox is running yet. Tell the user to click 'Launch Live Desktop' " +
+            "in the right pane so you can control Chromium, VS Code, LibreOffice, and GIMP live.",
+        languageLock,
+      ],
     };
   },
   events: {
