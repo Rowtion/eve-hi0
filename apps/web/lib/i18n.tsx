@@ -196,17 +196,17 @@ const EN_MESSAGES: Messages = {
     starters: [
       {
         id: "vscode-chrome",
-        label: "VS Code + Chrome",
+        label: "Interactive HTML Animation",
         icon: "code",
         prompt:
-          "Open VS Code and Chrome as two windows, build a clean lightweight page in /workspace/input/hi0-demo-app, and preview it live in Chrome.",
+          "Use VS Code to create a polished interactive HTML animation demo—pick an eye-catching visual or physics concept and add playful live controls.",
       },
       {
         id: "hn-github",
-        label: "HN & GitHub Trending",
+        label: "HN & GitHub Trending Digest",
         icon: "globe",
         prompt:
-          "Browse Hacker News and GitHub Trending in Chrome, pick today's most interesting highlights, and turn them into a clean briefing page.",
+          "Browse today's Hacker News and GitHub Trending, pick the most interesting highlights, and put together a clean daily briefing.",
       },
       {
         id: "co-draw",
@@ -217,17 +217,17 @@ const EN_MESSAGES: Messages = {
       },
       {
         id: "gimp-edit",
-        label: "Retouch photo in GIMP",
+        label: "Photo Retouching",
         icon: "gimp",
         prompt:
-          "Open /workspace/input/rainbow-cat.png in GIMP, enhance its colors and contrast, and export the finished image.",
+          "Retouch the sample cat photo in the workspace—brighten it up, enhance the colors and lighting, and export the final image.",
       },
       {
         id: "office-report",
-        label: "Calc financials → Writer report",
+        label: "Office Financial Report",
         icon: "office",
         prompt:
-          "Create a financial summary with a chart in LibreOffice Calc, then turn it into a clean report in LibreOffice Writer.",
+          "Turn the sales data in the workspace into a financial spreadsheet with charts, then compile a clean executive report document.",
       },
     ],
   },
@@ -348,38 +348,38 @@ const ZH_MESSAGES: Messages = {
     starters: [
       {
         id: "vscode-chrome",
-        label: "VS Code + Chrome 联动开发",
+        label: "VS Code 交互动画",
         icon: "code",
         prompt:
-          "打开 VS Code 和 Chrome 两个窗口，在 /workspace/input/hi0-demo-app 中做一个简洁轻量的网页，并在 Chrome 里实时预览。",
+          "用 VS Code 做一个精致的交互式 HTML 动画演示，自由选一个有趣的视觉或物理主题，加上可以实时调节和互动的控件。",
       },
       {
         id: "hn-github",
-        label: "HN 与 GitHub 热门简报",
+        label: "HN 与 GitHub Trending 日报",
         icon: "globe",
         prompt:
-          "用 Chrome 浏览 Hacker News 和 GitHub Trending，挑出今天最有意思的项目和讨论，整理成一份清爽的网页简报。",
+          "浏览今天的 Hacker News 和 GitHub Trending，挑出最有意思的内容整理成一份简报。",
       },
       {
         id: "co-draw",
-        label: "和 eve 接力画画",
+        label: "接力绘画",
         icon: "draw",
         prompt:
           "打开画板自由画一个有趣图案的一半，然后把控制权交给我来补全另一半，最后再由你润色收尾。",
       },
       {
         id: "gimp-edit",
-        label: "用 GIMP 修图导出",
+        label: "专业修图",
         icon: "gimp",
         prompt:
-          "在 GIMP 中打开 /workspace/input/rainbow-cat.png，优化色彩和对比度，最后导出成片。",
+          "帮我把工作区里那张猫咪图精修一下，提亮画面、优化色彩和光影层次，最后导出成片。",
       },
       {
         id: "office-report",
-        label: "Calc 财报 → Writer 报告",
+        label: "Office 财报制作",
         icon: "office",
         prompt:
-          "在 LibreOffice Calc 中制作一份带图表的财务汇总表，再整理成一份排版清晰的 LibreOffice Writer 报告。",
+          "根据工作区里的销售数据做一份带图表的财报表格，再整理成一份排版清晰的汇报文档。",
       },
     ],
   },
