@@ -3,7 +3,7 @@ import { type DesktopTokenPayload, isAllowedDesktopUrl } from "./session-cookie"
 
 export const DEFAULT_HI0_VCR_IMAGE =
   "vcr.vercel.com/rowtions-projects/eve-hi0/hi0-desktop:latest";
-const DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
+const DEFAULT_TIMEOUT_MS = 8 * 60 * 1000;
 const DEFAULT_VCPUS = 2;
 const HI0_PORT = 8080;
 
@@ -242,6 +242,7 @@ export async function startDesktopSandbox(options: {
 }): Promise<{
   snapshot: DesktopHealthSnapshot;
   cookiePayload: Omit<DesktopTokenPayload, "iat">;
+  createdNew: boolean;
 }> {
   const externalHubUrl = getConfiguredExternalHubUrl();
   if (externalHubUrl) {
@@ -263,6 +264,7 @@ export async function startDesktopSandbox(options: {
       memoryMb: health.vm.resources?.memoryTotalMb,
     };
     return {
+      createdNew: false,
       cookiePayload,
       snapshot: {
         status: "ready",
@@ -283,6 +285,7 @@ export async function startDesktopSandbox(options: {
         await syncDesktopLocale(options.existingDesktop.desktopUrl, options.language);
       }
       return {
+        createdNew: false,
         snapshot: live,
         cookiePayload: {
           sandboxName: options.existingDesktop.sandboxName,
@@ -386,6 +389,7 @@ export async function startDesktopSandbox(options: {
   };
 
   return {
+    createdNew: true,
     cookiePayload,
     snapshot: {
       status: "ready",
@@ -411,7 +415,7 @@ export async function stopDesktopSandbox(sandboxName: string): Promise<void> {
 
 export async function extendDesktopSandbox(
   sandboxName: string,
-  extraMs = 10 * 60 * 1000,
+  extraMs = 5 * 60 * 1000,
 ): Promise<number> {
   const sandbox = await Sandbox.get({ name: sandboxName });
   await sandbox.extendTimeout(extraMs);

@@ -1,10 +1,17 @@
 import {
   type AuthFn,
+  TooManyRequestsError,
   UnauthenticatedError,
   localDev,
   vercelOidc,
 } from "eve/channels/auth";
 import { defaultEveAuth, eveChannel } from "eve/channels/eve";
+import {
+  checkSlidingWindow,
+  extractClientIp,
+  isRateLimitEnabled,
+  readPositiveIntEnv,
+} from "../lib/rate-limit";
 import {
   AUTH_COOKIE_NAME,
   DESKTOP_COOKIE_NAME,
@@ -29,6 +36,7 @@ function operatorDesktopAuth(): AuthFn<Request> {
     const desktopUrl = desktop?.desktopUrl.replace(/\/+$/, "") ?? fallbackUrl;
     const sandboxName = desktop?.sandboxName ?? (fallbackUrl ? "external-hi0" : undefined);
     const modelId = resolveModelOption(cookies[MODEL_COOKIE_NAME]).id;
+    const clientIp = extractClientIp(request.headers);
 
     const passwordRequired = isPasswordProtectionRequired();
     const authPayload = verifyAuthCookie(cookies[AUTH_COOKIE_NAME]);
@@ -40,6 +48,7 @@ function operatorDesktopAuth(): AuthFn<Request> {
         principalType: "user",
         attributes: {
           modelId,
+          clientIp,
           ...(desktopUrl ? { desktopUrl } : {}),
           ...(sandboxName ? { sandboxName } : {}),
         },
@@ -54,6 +63,7 @@ function operatorDesktopAuth(): AuthFn<Request> {
         principalType: "user",
         attributes: {
           modelId,
+          clientIp,
           ...(desktopUrl ? { desktopUrl } : {}),
           ...(sandboxName ? { sandboxName } : {}),
         },
@@ -79,8 +89,33 @@ export default eveChannel({
   onMessage(ctx) {
     const auth = defaultEveAuth(ctx);
     const attrs = ctx.eve.caller?.attributes as
-      | { desktopUrl?: string; sandboxName?: string }
+      | { desktopUrl?: string; sandboxName?: string; clientIp?: string }
       | undefined;
+
+    if (
+      isRateLimitEnabled() &&
+      !isPasswordProtectionRequired() &&
+      ctx.eve.caller?.authenticator === "eve-hi0-local"
+    ) {
+      const ip = attrs?.clientIp ?? "unknown";
+      const maxPerMin = readPositiveIntEnv("HI0_RL_MESSAGES_PER_MIN", 4);
+      const maxPerHour = readPositiveIntEnv("HI0_RL_MESSAGES_PER_HOUR", 20);
+      const minCheck = checkSlidingWindow(`chat:min:${ip}`, maxPerMin, 60_000);
+      if (!minCheck.allowed) {
+        throw new TooManyRequestsError({
+          retryAfter: minCheck.retryAfterSec,
+          message: `Slow down a bit — please wait ${minCheck.retryAfterSec}s before sending another message.`,
+        });
+      }
+      const hourCheck = checkSlidingWindow(`chat:hr:${ip}`, maxPerHour, 60 * 60 * 1000);
+      if (!hourCheck.allowed) {
+        throw new TooManyRequestsError({
+          retryAfter: hourCheck.retryAfterSec,
+          message: `Demo message limit reached (${maxPerHour}/hour). Please try again later.`,
+        });
+      }
+    }
+
     const desktopConnected = Boolean(attrs?.desktopUrl || process.env.HI0_HUB_URL);
 
     return {

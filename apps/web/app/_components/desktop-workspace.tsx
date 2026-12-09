@@ -410,7 +410,7 @@ export function DesktopWorkspace({
                       title={m.workspace.extendTooltip}
                       type="button"
                     >
-                      {extending ? "…" : "+10m"}
+                      {extending ? "…" : "+5m"}
                     </button>
                   </>
                 ) : null}

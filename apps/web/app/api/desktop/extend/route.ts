@@ -2,9 +2,16 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { extendDesktopSandbox } from "@/lib/desktop-sandbox";
 import {
+  checkSlidingWindow,
+  extractClientIp,
+  isRateLimitEnabled,
+  readPositiveIntEnv,
+} from "@/lib/rate-limit";
+import {
   AUTH_COOKIE_NAME,
   DESKTOP_COOKIE_NAME,
   createDesktopCookieValue,
+  isPasswordProtectionRequired,
   isRequestAuthorized,
   setDesktopCookie,
   verifyDesktopCookie,
@@ -12,7 +19,9 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function POST() {
+const HOUR_MS = 60 * 60 * 1000;
+
+export async function POST(request: Request) {
   const store = await cookies();
   if (!isRequestAuthorized(store.get(AUTH_COOKIE_NAME)?.value)) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -26,8 +35,24 @@ export async function POST() {
     );
   }
 
+  if (isRateLimitEnabled() && !isPasswordProtectionRequired()) {
+    const maxExtends = readPositiveIntEnv("HI0_RL_EXTEND_PER_HOUR", 3);
+    const ip = extractClientIp(request.headers);
+    const check = checkSlidingWindow(`sandbox:extend:${ip}`, maxExtends, HOUR_MS);
+    if (!check.allowed) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "rate_limited",
+          error: `Session extension limit reached (${maxExtends}/hour).`,
+        },
+        { status: 429, headers: { "Retry-After": String(check.retryAfterSec) } },
+      );
+    }
+  }
+
   try {
-    const expiresAt = await extendDesktopSandbox(existing.sandboxName, 10 * 60 * 1000);
+    const expiresAt = await extendDesktopSandbox(existing.sandboxName, 5 * 60 * 1000);
     const updated = {
       sandboxName: existing.sandboxName,
       desktopUrl: existing.desktopUrl,
